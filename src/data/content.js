@@ -134,12 +134,12 @@ export const projects = [
       },
     ],
     highlights: [
-      ['Power Architecture', 'Designed an asynchronous buck converter stepping down an 18V–25.2V 6S LiPo input to 5V 100-500 mA at 85% efficiency, maintaining Continuous Conduction Mode across all operating loads.'],
-      ['PWM Controller', 'Implemented an analog voltage-mode PWM controller at 100 kHz, driving an LM334 constant-current source into a TLC555 timer to generate a linear sawtooth ramp fed into an MCP6561 comparator.'],
-      [ 'Compensator', 'Developed an active Type III compensation network using an MCP6021 Op-amp to place double zeros compensating the 1.57 kHz LC double pole, maximizing phase margin and stability under peak 25.2V input gain.'],
+      ['Power Architecture', 'Designed an asynchronous buck converter PCBA stepping down an 18V–25.2V input to 5V at up to 500 mA with 85% peak efficiency, maintaining CCM down to a 100 mA minimum load.'],
+      ['PWM Controller', 'Designed an analog voltage mode PWM controller at 100 kHz, driving an LM334 constant-current source into a TLC555 timer to generate a linear sawtooth ramp fed into an MCP6561 comparator.'],
+      ['Compensator', 'Implemented an active Type III compensation network using an MCP6021 Op-amp to cancel the 2.06 kHz LC double pole, achieving a 57.41◦ phase margin and 18.31 dB gain margin at a 3.38 kHz crossover frequency.'],
       ['Transient Response', 'Engineered a 10 ms RC soft-start network on the 2.5V reference to suppress turn-on overshoot and limit inrush current to 10 mA.'],
       ['PCB Layout', 'Routing a compact 4-layer PCB in Altium, isolating sensitive feedback and timing traces from the high di/dt switching node and integrating a dedicated ground plane to suppress switching noise.'],
-      ['PCB Layout', 'Validated power rail voltages with DMM and tested step-load transient response using an oscilloscope.']
+      ['Testing', 'Validated power rail voltages with DMM and tested step-load transient response using an oscilloscope.']
     ],
     links: [
       ['Planning Document', 'https://drive.google.com/file/d/1GUGJ41Ly34sU3f9lQwCAKZL2yV-m_Rey/view?usp=sharing'],
@@ -212,42 +212,35 @@ export const projects = [
     tech: ['Altium', 'LTspice', 'ADBMS',],
     decisions: [
       {
-        title: "Isolating the e-meter signal",
-        chose: "Two-channel, bidirectional digital isolation where the e-meter signal enters and exits each board.",
-        why: "The rules require the e-meter signal to be isolated from the modules. It has to be bidirectional to firmware can select specific sensors",
-        tradeoff: "Isolating a one-wire bus splits it into forward and backward paths, which can latch the line low in a feedback loop. Each isolated sensor also needs a pull-up resistor, and the isolator has to withstand the current pulses a parasitic DS18B20 draws.",
-      },
-      {
-        title: "Supplying a strong pull-up path", 
-        chose: "Exploring a circuit that inverts the e-meter output with NOT gates and uses a capacitor to switch a MOSFET strong pull-up on cue.",
-        why: "During a temperature conversion each sensor needs about 1.5 mA. With a 4.7 kOhm pull-up resistor, this causes the 5 V rail to sag. The datasheet fix is a MOSFET strong pull-up, but the FSAE e-meter only gives a data line and a return, so a 3-wire architecture won't meet competition specs. ",
-        tradeoff: "The pull-up has to take over within 10 us of the e-meter releasing the line, so the capacitor timing is critical.",
-      },
-      {
         title: "Restoring ADBMS bidirectional communication",
         chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
-        why: "A proper open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a buffer prevented that.",
+        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. ",
       },
       {
         title: "Internal vs. external cell balancing",
         chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
-        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs",
+        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avaoid the current limits for internal balancing. aximum balancing current is only limited by the thermal dissipation capability of the board/housing. ",
       },
     ],
     highlights: [
-      ['Digital Isolation', 'Designing dual-channel, bidirectional digital isolation to isolate DS18B20 E-Meter telemetry from battery ground domains, per FSAE rules.'],
+      ['Overview', 'Executing schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor to measure pack voltage, temperature, and balance cells.'],
       ['Cell Balancing', 'Moving cell balancing from internal ADBMS switching to discrete external MOSFETs for better thermal dissipation, balancing efficiency and repairability.'],
-      ['Firmware Collaboration', 'Working with the BMS firmware team on bidirectional 1-Wire MCU communication and removing the op-amp buffering from the analog thermistor sensing path.'],
+      ['Thermal Calculations', 'Performing power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temerature rise below 90 °C and portect sensitive digital components.'],
+      ['Simulations', 'Performing SPICE simulations to validate ADMBS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
+      ['Bring-up & Testing', 'Leading PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
     ],
     links: [
       ['Planning Document', "https://drive.google.com/file/d/14X7MDwbFPMXmahca73Vlu6iIVlCnqPm_/view?usp=sharing"]
     ],
     gallery: [
-      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'dlock Diagram', type: 'light', cover: true },
+      { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
+      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
       { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADMBS schematic', type: 'light', cover: true },
       { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
       { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
       { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
+      { src: '/thermistor_3d.png', caption: 'Thermistor 3D view', alt: 'Thermistor 3D view', type: 'light', cover: true },
+      { src: '/thermistor_schematic.png', caption: 'Thermistor schematic', alt: 'Thermistor schematic', type: 'light', cover: true },
     ],
   },
   {
@@ -276,18 +269,18 @@ export const projects = [
     ],
   },
   {
-    id: 'electric-skateboard',
-    title: 'Electric Skateboard',
-    heading: 'Wirelessly Controlled Electric Skateboard',
-    desc: 'Working with a friend to convert an old skateboard into an electric skateboard with a handheld wireless controller',
+    id: 'electric-longboard',
+    title: 'Electric Longboard',
+    heading: 'Wirelessly Controlled Electric Longboard',
+    desc: 'Working with a friend to convert an old longboard into an electric longboard with a handheld wireless controller.',
     status: 'In Progress',
     repo: 'https://github.com/mofeomolade/Electric-Longboard',
     tech: ['Altium', 'ESP32', 'C/C++', 'CAN', 'ESP-NOW'],
     decisions: [
     ],
     highlights: [
-      ['System Architecture', 'Handheld remote powered off is used to set speed with a thumbwheel and change modes with a button. PWM commands are sent wirelessly to the VCU, which interfaces with Flipsky ESCs to drive a dual belt drive powertrain.'],
-      ['Power', 'Remote is powered off a rechargable 1S LiPo battery. Nominal 3.7V is stepped down to 3.3V to power MCU and sensors. 6S LiPo battery powers the VCU and ESCs. 22V is stepped down to 5V/3.3V to power MCU, CAN transceiver, etc.']
+      ['System Overview', 'Handheld remote is used to set speed with a thumbwheel and change modes with a button. PWM commands are sent wirelessly to the VCU, which interfaces with Flipsky ESCs to drive a belt drive powertrain.'],
+      ['Power Architecture', 'Remote is powered off a rechargable 1S LiPo battery. Nominal 3.7V is stepped down to 3.3V to power MCU and sensors. 6S LiPo battery powers the VCU and ESCs. 22V is stepped down to 5V/3.3V to power MCU, CAN transceiver, and other peripherals.']
     ],
     links: [
       ['Planning Document', 'https://drive.google.com/drive/home']
