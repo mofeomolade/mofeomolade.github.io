@@ -1,14 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ExternalLinkIcon, GithubIcon, MailIcon } from './components/icons';
+import { ExternalLinkIcon, GithubIcon, LinkedinIcon, MailIcon } from './components/icons';
 import { useDocumentTitle } from './hooks';
-import { asset } from './utils';
+import { asset, loadNotFound, loadProjectDetail, loadProjects } from './utils';
 import Home from './pages/Home';
 
 // Only the visited route's code is downloaded
-const Projects = lazy(() => import('./pages/Projects'));
-const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+const Projects = lazy(loadProjects);
+const ProjectDetail = lazy(loadProjectDetail);
+const NotFound = lazy(loadNotFound);
 
 const navClass = ({ isActive }) =>
   `transition-colors ${isActive ? 'text-cyan-400' : 'text-neutral-400 hover:text-white'}`;
@@ -43,7 +43,7 @@ export default function App() {
         <div className={`${wrap} h-16 flex items-center justify-between`}>
           <nav aria-label="Main" className="flex gap-5 md:gap-8 font-mono text-xs md:text-sm tracking-widest items-center">
             <NavLink to="/" end className={navClass}>[ Home ]</NavLink>
-            <NavLink to="/projects" className={navClass}>[ Projects ]</NavLink>
+            <NavLink to="/projects" className={navClass} onPointerEnter={loadProjects} onFocus={loadProjects}>[ Projects ]</NavLink>
           </nav>
           <a href={asset('resume.pdf')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 font-mono text-xs md:text-sm tracking-widest text-neutral-400 hover:text-white transition-colors">
             Resume <ExternalLinkIcon size={13} className="opacity-80" />
@@ -52,7 +52,7 @@ export default function App() {
       </header>
 
       <main className={`${wrap} flex-1 pt-6 md:pt-10 pb-16 md:pb-24`}>
-        <Suspense fallback={<div className="h-64" aria-busy="true" />}>
+        <Suspense fallback={<div className="h-64 rounded-2xl border border-white/[0.05] bg-[#080c14]/40 img-shimmer" aria-busy="true" />}>
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/projects" element={<ProjectsRoute />} />
@@ -69,10 +69,7 @@ export default function App() {
               <GithubIcon size={20} />
             </a>
             <a href="https://linkedin.com/in/momolade" target="_blank" rel="noreferrer" aria-label="LinkedIn profile" className={socialLink}>
-              <span
-                className="block w-5 h-5 bg-current"
-                style={{ WebkitMask: `url(${asset('linkedin.png')}) center / contain no-repeat`, mask: `url(${asset('linkedin.png')}) center / contain no-repeat` }}
-              />
+              <LinkedinIcon size={20} />
             </a>
             <a href="mailto:omolade.mofe@gmail.com" aria-label="Email" className={socialLink}>
               <MailIcon size={20} />

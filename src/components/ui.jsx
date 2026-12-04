@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CloseIcon, GitIcon, PythonIcon } from './icons';
 import { asset } from '../utils';
 
@@ -72,6 +72,30 @@ export function TechItem({ src, icon, title, size = 36 }) {
         </span>
       </div>
     </div>
+  );
+}
+
+export function SmoothImage({ className = '', shimmerClassName = '', ...props }) {
+  const ref = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useLayoutEffect(() => {
+    const img = ref.current;
+    setLoaded(Boolean(img?.complete && img.naturalWidth > 0));
+  }, [props.src]);
+
+  return (
+    <>
+      {!loaded && <span aria-hidden="true" className={`absolute inset-0 img-shimmer pointer-events-none ${shimmerClassName}`} />}
+      <img
+        ref={ref}
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={`${className} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+        {...props}
+      />
+    </>
   );
 }
 

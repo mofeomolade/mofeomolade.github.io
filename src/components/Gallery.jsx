@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon } from './icons';
-import { asset } from '../utils';
-
-export const url = (src) => encodeURI(asset(src));
+import { SmoothImage } from './ui';
+import { assetUrl, preloadImage } from '../utils';
 
 // Diagrams drawn for white paper get a light backing so transparent PNGs stay readable
 const backing = (item) => (item.type === 'light' ? 'bg-neutral-200' : 'bg-[#080c14]');
@@ -27,6 +26,13 @@ export function Lightbox({ items, index, onIndex, onClose }) {
     };
   }, [onClose, step]);
 
+  // Preload adjacent photos so stepping through the lightbox is instantaneous
+  useEffect(() => {
+    if (items.length <= 1) return;
+    preloadImage(items[(index + 1) % items.length].src);
+    preloadImage(items[(index - 1 + items.length) % items.length].src);
+  }, [index, items]);
+
   const navBtn = 'absolute top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/60 border border-white/15 text-white hover:border-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer';
 
   // Rendered into <body> so it always covers the viewport. Inside the page, an ancestor
@@ -45,12 +51,16 @@ export function Lightbox({ items, index, onIndex, onClose }) {
         </>
       )}
       <figure className="relative z-10 m-0 w-fit max-w-[min(64rem,100%)]">
-        <img
-          src={url(item.src)}
-          alt={item.alt}
-          decoding="async"
-          className={`block max-h-[78vh] w-auto max-w-full object-contain rounded-lg border border-white/10 ${item.type === 'light' ? 'bg-neutral-200' : ''}`}
-        />
+        <div className="relative">
+          <SmoothImage
+            key={item.src}
+            src={assetUrl(item.src)}
+            alt={item.alt}
+            fetchPriority="high"
+            shimmerClassName="rounded-lg"
+            className={`block max-h-[78vh] w-auto max-w-full object-contain rounded-lg border border-white/10 ${item.type === 'light' ? 'bg-neutral-200' : ''}`}
+          />
+        </div>
         <figcaption className="mt-3 flex items-center justify-between gap-4 font-mono text-xs md:text-sm text-neutral-300">
           <span>{item.caption || item.alt}</span>
           <span className="text-neutral-500">{index + 1} / {items.length}</span>
@@ -77,20 +87,24 @@ export default function Gallery({ items }) {
         {shown.map((item, i) => {
           const big = i === 0;
           const more = i === shown.length - 1 && extra > 0;
+          const prefetchNext = () => {
+            if (more && items[shown.length]) preloadImage(items[shown.length].src);
+          };
           return (
             <button
               key={item.src}
               onClick={() => setOpen(i)}
+              onPointerEnter={prefetchNext}
+              onFocus={prefetchNext}
               aria-label={`View photo: ${item.caption || item.alt}`}
               className={`${tile} ${backing(item)} ${big ? 'col-span-6 aspect-[16/10]' : 'col-span-2 aspect-square'} reveal`}
               style={{ '--i': i + 1 }}
             >
-              <img
-                src={url(item.src)}
+              <SmoothImage
+                src={assetUrl(item.src)}
                 alt={item.alt}
-                loading={big ? 'eager' : 'lazy'}
-                decoding="async"
-                fetchPriority={big ? 'high' : 'auto'}
+                loading="eager"
+                fetchPriority={big ? 'high' : 'low'}
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 style={item.pos ? { objectPosition: item.pos } : undefined}
               />

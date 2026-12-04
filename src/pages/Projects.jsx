@@ -6,7 +6,6 @@ export default function Projects() {
   return (
     <div>
       <PageHeading title="Projects">
-        building cool stuff :)
       </PageHeading>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {projects.map((p, i) => (

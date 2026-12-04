@@ -1,8 +1,6 @@
-import { Square } from "lucide-react";
-
 /*
  * Role titles, org names, dates and locations follow the resume.
- * `summary` is the one-liner shown on the home page; `points` show in the popup.
+ * The home page shows the 4 most recent roles and expands when more than 4 are listed.
  */
 export const experience = [
   {
@@ -10,66 +8,37 @@ export const experience = [
     org: 'UBC Formula Electric',
     dates: 'Sep 2026 – Present',
     location: 'Vancouver, BC',
-    summary: 'HV battery hardware for an FSAE Electric race car',
-    points: [
-      'Working with a multidisciplinary team of 100+ students to design, build, and race an FSAE Electric race car.',
-      'Executing schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor to measure pack voltage, temperature, and balance cells.',
-      'Transitioning cell balancing from internal ADBMS switching to discrete external MOSFETs, increasing balancing current to 500 mA to reduce pack equalizing time by 30%.',
-      'Performing SPICE simulations to validate ADMBS open wire check behaviour and quantify quiescent leakage currents caused by cell buffer circuitry',
-      'Leading PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads'
-    ],
   },
   {
     role: 'Electronics Engineering Intern',
     org: 'Fulcrum Air',
     dates: 'May 2026 – Aug 2026',
     location: 'Calgary, AB',
-    summary: 'LV electronics for drones and robots',
-    points: [
-      'Owned the complete design life cycle of an 8-layer 4-channel motor controller PCBA to drive 12V actuators at 3A, replacing off the shelf Polulu drivers to improve reliability and integration ease for future robot developments.',
-      'Designed system architecture around Teensy 4.1 and IFX007T half bridges, supporting multichannel motor control, CAN communication, analog current sensing, and sub-millimeter Hall-effect positioning.',
-      'Implemented orthogonal routing, dedicated power and ground planes, and ground stitching vias, to keep PCB surface temperature rise below 25°C under continuous 150 W draw.',
-      'Engineered a power hold-up circuit and falling-edge ISR using a voltage divider and 1000µF bulk capacitor, enabling EEPROM backups of actuator positioning data within 5 ms of power disconnection.',
-      'Built a test bench and developed firmware to validate PCB function, verifying MCU pinouts, voltage regulation, inrush current stabilization, CAN signal integrity, and bidirectional actuation under dynamic loads.',
-    ],
   },
   {
     role: 'Electrical Team Member',
     org: 'UBC Rover',
     dates: 'Sep 2025 – Aug 2026',
-    summary: 'Hardware for an autonomous Mars rover',
-    points: [
-      'Collaborated with chassis and software subteams to design a test rover for autonomous navigation training.',
-      'Tested an off-road powertrain prototype around the L298N full-bridge motor driver and Nucleo F446RE MCU.',
-      'Developed C firmware using STM32 HAL for UART communication, command parsing, and Hall effect feedback.',
-      'Performed stress testing to validate thermal regulation and electronic reliability in environments over 35°C.',
-    ],
   },
   {
     role: 'Electrical Engineering Research Assistant',
     org: 'University of Calgary',
     dates: 'Jul 2023 – Aug 2023',
-    summary: 'Amplifier-based oscillator simulation and research',
-    points: [
-      'Modeled and simulated circuits in LTspice to support research on novel Op-Amp-based oscillator topologies.',
-      'Validated circuit performance, achieving 95% correlation between simulation and lab measurements.',
-      'Utilized oscilloscopes, signal generators, and DMMs to debug test circuits and verify frequency responses.',
-    ],
   },
 ];
 
 export const tools = [
   { src: '/altium-logo.png', title: 'Altium' },
-  { icon: 'git', title: 'Git' },
   { src: '/LT.png', title: 'LTspice' },
+  { icon: 'git', title: 'Git' },
   { src: '/MATLAB.png', title: 'MATLAB' },
 ];
 
 export const languages = [
   { src: '/C.png', title: 'C/C++' },
-  { src: '/javalogo.png', title: 'Java', size: 44 },
   { src: '/systemverilog.png', title: 'SystemVerilog', size: 64 },
   { src: '/riscv_logo.png', title: 'RISC-V Assembly', size: 48 },
+  { src: '/javalogo.png', title: 'Java', size: 44 },
 ];
 
 /*
@@ -85,7 +54,7 @@ export const gallery = [
   { src: '/motor_controller_testing1.jpg', alt: 'Motor controller on the test bench', caption: 'Hardware testing' },
   { src: '/motor_controller_testing2.jpg', alt: 'Motor controller test setup', caption: 'Bench setup' },
   { src: '/HUD-driver-view.jpg', alt: 'Car HUD speedometer on the dashboard', caption: 'Car HUD speedometer' },
-  { src: '/mini-rover-prototype.png', alt: 'Mini rover powertrain prototype', caption: 'Rover powertrain prototype' },
+  { src: '/mini-rover-prototype.jpg', alt: 'Mini rover powertrain prototype', caption: 'Rover powertrain prototype' },
 ];
 
 /*
@@ -102,20 +71,19 @@ export const projects = [
     title: '5V Buck Converter',
     heading: '5V Asynchronous Buck Converter',
     desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency.',
-    status: 'In Progress',
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
     decisions: [
       {
         title: "Discrete components vs. a controller IC",
         chose: "Designed the power and control stages from scratch with discrete components",
-        why: "I want to gain a deep understanding of power electronics fundamentals, so using a controller IC would rob me of key learning. Opting for discrete components allows me to learn how a buck converter works down to each individual componenet of the power and control stages.",
+        why: "I want to gain a deep understanding of power electronics fundamentals, so using a controller IC would rob me of key learning. Opting for discrete components allows me to learn how a buck converter works down to each individual component of the power and control stages.",
       },
       {
         title: "Switching frequency",
         chose: "100 kHz",
         why: "When selecting fsw, I had to keep in mind what other components it would affect and settled on 100 kHz as a good balance between competing interests. It most directly impacts inductor sizing, with lower frequency requiring higher inductance. Also, inductor behaviour is documented at specific frequencies in datasheets, with 100 kHz being very common, allowing me to make an informed decision when picking. Another aspect impacted by fsw is the control stage. Since I designed it from discrete analog components, I had to keep in mind frequency limits. I ended up selecting modern CMOS components with frequency limits well beyond 100 kHz, but initially I was considering using older jellybean components, which are often BJT based and have lower maximum frequencies.",
-        tradeoffs: "A lower switching frequency requires a larger inductor which takes up more space on the board. Increases board size and manufacturing cost."
+        tradeoff: "A lower switching frequency requires a larger inductor which takes up more space on the board. Increases board size and manufacturing cost."
       },
       {
         title: "Voltage mode vs. current mode control",
@@ -130,23 +98,23 @@ export const projects = [
       {
         title: "2-layer vs. 4-layer PCB stackup",
         chose: "4-layer",
-        why: "Signal integrity is crucial, so maintaining an unobstructed GND return path on an adjaecent layer for every trace is important. Routing on 4 layers makes it significantly easier to achieve this, and the additional cost isn't a factor. Thermal regulation is also very important for a buck converter in continuous operation. With a 4-layer board, I was able to have two dedicated GND planes (layers 2 & 4). These large copper pours, paired with GND stitching, help with thermal dissipation.",
+        why: "Signal integrity is crucial, so maintaining an unobstructed GND return path on an adjacent layer for every trace is important. Routing on 4 layers makes it significantly easier to achieve this, and the additional cost isn't a factor. Thermal regulation is also very important for a buck converter in continuous operation. With a 4-layer board, I was able to have two dedicated GND planes (layers 2 & 4). These large copper pours, paired with GND stitching, help with thermal dissipation.",
       },
     ],
     highlights: [
       ['Power Architecture', 'Designed an asynchronous buck converter PCBA stepping down an 18V–25.2V input to 5V at up to 500 mA with 85% peak efficiency, maintaining CCM down to a 100 mA minimum load.'],
       ['PWM Controller', 'Designed an analog voltage mode PWM controller at 100 kHz, driving an LM334 constant-current source into a TLC555 timer to generate a linear sawtooth ramp fed into an MCP6561 comparator.'],
-      ['Compensator', 'Implemented an active Type III compensation network using an MCP6021 Op-amp to cancel the 2.06 kHz LC double pole, achieving a 57.41◦ phase margin and 18.31 dB gain margin at a 3.38 kHz crossover frequency.'],
-      ['Transient Response', 'Engineered a 10 ms RC soft-start network on the 2.5V reference to suppress turn-on overshoot and limit inrush current to 10 mA.'],
-      ['PCB Layout', 'Routing a compact 4-layer PCB in Altium, isolating sensitive feedback and timing traces from the high di/dt switching node and integrating a dedicated ground plane to suppress switching noise.'],
+      ['Compensator', 'Implemented an active Type III compensation network using an MCP6021 Op-amp to cancel the 2.06 kHz LC double pole, achieving a 57.41° phase margin and 18.31 dB gain margin at a 3.38 kHz crossover frequency.'],
+      ['Transient Response', 'Engineered an RC soft-start circuit on the 2.5V reference to suppress overshoot and limit inrush current to 10 mA.'],
+      ['PCB Layout', 'Routed a compact 4-layer PCB in Altium, isolating sensitive feedback and timing traces from the high di/dt switching node and integrating a dedicated ground plane to suppress switching noise.'],
       ['Testing', 'Validated power rail voltages with DMM and tested step-load transient response using an oscilloscope.']
     ],
     links: [
       ['Planning Document', 'https://drive.google.com/file/d/1GUGJ41Ly34sU3f9lQwCAKZL2yV-m_Rey/view?usp=sharing'],
     ],
     gallery: [
-      { src: '/buck_3d_view.png', caption: '3D view', alt: '3D view', type: 'light', cover: true },
-      { src: '/buck_layout_rev3.png', caption: 'Initial layout', alt: 'Initial layout', type: 'light', cover: true },
+      { src: '/buck_3d_view.jpg', caption: '3D view', alt: '3D view', type: 'light', cover: true },
+      { src: '/buck_layout_rev3.jpg', caption: 'Initial layout', alt: 'Initial layout', type: 'light', cover: true },
       { src: '/buck_power_stage.png', caption: 'Power stage schematic', alt: 'Power stage', type: 'light', cover: true },
       { src: '/buck_control_stage.png', caption: 'Control stage schematic', alt: 'Control stage', type: 'light', cover: true},
       { src: '/bode_plots.png', caption: 'Compensator Bode plots', alt: 'Bode plots', type: 'light', cover: true },
@@ -154,7 +122,7 @@ export const projects = [
       //{ src: '/buck_20V.png', caption: '20 V soft-start', alt: '20 V closed loop sim', type: 'dark', wide: true},
       { src: '/buck_18V.png', caption: '18 V soft-start', alt: '18 V closed loop sim', type: 'dark', wide: true},
       { src: '/vramp.png', caption: '555 sawtooth wave', alt: '555 sawtooth wave', type: 'dark', wide: true},
-      { src: 'vramp_fft.png', caption: 'Sawtooth wave FFT', alt: 'Sawtooth wave FFT', type: 'dark', wide: true},
+      { src: '/vramp_fft.png', caption: 'Sawtooth wave FFT', alt: 'Sawtooth wave FFT', type: 'dark', wide: true},
     ],
   },
   {
@@ -219,14 +187,14 @@ export const projects = [
       {
         title: "Internal vs. external cell balancing",
         chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
-        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avaoid the current limits for internal balancing. aximum balancing current is only limited by the thermal dissipation capability of the board/housing. ",
+        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
       },
     ],
     highlights: [
-      ['Overview', 'Executing schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor to measure pack voltage, temperature, and balance cells.'],
-      ['Cell Balancing', 'Moving cell balancing from internal ADBMS switching to discrete external MOSFETs for better thermal dissipation, balancing efficiency and repairability.'],
-      ['Thermal Calculations', 'Performing power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temerature rise below 90 °C and portect sensitive digital components.'],
-      ['Simulations', 'Performing SPICE simulations to validate ADMBS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
+      ['Overview', 'Executed schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor IC to measure pack voltage, temperature, and balance cells.'],
+      ['Cell Balancing', 'Transitioned cell balancing from internal ADBMS switching to discrete external MOSFETs, resolving thermal throttling faults and reducing pack equalization time by 10%.'],
+      ['Thermal Calculations', 'Performing power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temperature rise below 90 °C and protect sensitive digital components.'],
+      ['Simulations', 'Performing SPICE simulations to validate ADBMS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
       ['Bring-up & Testing', 'Leading PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
     ],
     links: [
@@ -234,8 +202,9 @@ export const projects = [
     ],
     gallery: [
       { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
+      { src: '/module_layout.jpg', caption: 'Module Layout', alt: 'Module Layout', type: 'light', cover: true },
       { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
-      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADMBS schematic', type: 'light', cover: true },
+      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADBMS schematic', type: 'light', cover: true },
       { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
       { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
       { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
@@ -245,8 +214,8 @@ export const projects = [
   },
   {
     id: 'pid-robot',
-    title: 'PID Self-Balancing Robot',
-    heading: 'PID Self-Balancing Robot',
+    title: 'Self-Balancing Robot',
+    heading: 'Self-Balancing Robot',
     desc: 'Self-balancing robot on an ESP32-C3 with a from-scratch IMU driver and PID control.',
     tech: ['ESP32', 'C/C++', 'I2C'],
     decisions: [
@@ -264,8 +233,8 @@ export const projects = [
       ['Embedded Programming', 'Programmed deterministic PWM generation using ESP32-C3 hardware timers to drive L298N dual H-bridges, converting raw PID outputs into directional motor commands.'],
     ],
     gallery: [
+      { src: '/PID_Robot_Standing.jpg', caption: 'Assembled robot standing', alt: 'PID Robot Standing', type: 'photo', fill: true},
       { src: '/PID_Robot_Schematic.png', caption: 'Circuit schematic', alt: 'PID Robot Schematic', type: 'light', cover: true },
-      { src: '/PID_Robot_Standing.png', caption: 'Assembled robot standing', alt: 'PID Robot Standing', type: 'photo', fill: true},
     ],
   },
   {
@@ -273,14 +242,14 @@ export const projects = [
     title: 'Electric Longboard',
     heading: 'Wirelessly Controlled Electric Longboard',
     desc: 'Working with a friend to convert an old longboard into an electric longboard with a handheld wireless controller.',
-    status: 'In Progress',
+    status: 'In progress',
     repo: 'https://github.com/mofeomolade/Electric-Longboard',
     tech: ['Altium', 'ESP32', 'C/C++', 'CAN', 'ESP-NOW'],
     decisions: [
     ],
     highlights: [
       ['System Overview', 'Handheld remote is used to set speed with a thumbwheel and change modes with a button. PWM commands are sent wirelessly to the VCU, which interfaces with Flipsky ESCs to drive a belt drive powertrain.'],
-      ['Power Architecture', 'Remote is powered off a rechargable 1S LiPo battery. Nominal 3.7V is stepped down to 3.3V to power MCU and sensors. 6S LiPo battery powers the VCU and ESCs. 22V is stepped down to 5V/3.3V to power MCU, CAN transceiver, and other peripherals.']
+      ['Power Architecture', 'Remote is powered off a rechargeable 1S LiPo battery. Nominal 3.7V is stepped down to 3.3V to power MCU and sensors. 6S LiPo battery powers the VCU and ESCs. 22V is stepped down to 5V/3.3V to power MCU, CAN transceiver, and other peripherals.']
     ],
     links: [
       ['Planning Document', 'https://drive.google.com/drive/home']
@@ -353,7 +322,7 @@ export const projects = [
       ['Telemetry', 'Integrated IMU, GNSS, and LiDAR sensors to stream real-time positional and spatial data over UART and I2C.'],
     ],
     gallery: [
-      { src: '/mini-rover-prototype.png', caption: 'Rover prototype', alt: 'Mini Rover Prototype', type: 'photo', fill: true },
+      { src: '/mini-rover-prototype.jpg', caption: 'Rover prototype', alt: 'Mini Rover Prototype', type: 'photo', fill: true },
       { src: '/mini-rover-block-diagram.png', caption: 'System block diagram', alt: 'Mini Rover Block Diagram', type: 'light', cover: true},
     ],
   },
