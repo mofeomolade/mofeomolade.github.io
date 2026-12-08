@@ -64,19 +64,28 @@ function AppShell() {
         }`}
       >
         <div className={`${wrap} h-16 flex items-center justify-between gap-4`}>
-          <button
-            type="button"
-            onClick={handleGoHome}
-            className="group inline-flex items-center gap-2.5 text-white hover:text-white transition-colors bg-transparent border-none p-0 cursor-pointer"
-          >
-            <OmnitrixIcon
-              size={20}
-              className="text-[#4ade80] transition-transform duration-500 group-hover:rotate-90 omni-glow"
-            />
-            <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">
-              Mofe Omolade
-            </span>
-          </button>
+          {isHome ? (
+            <div className="inline-flex items-center gap-2.5 text-white select-none">
+              <OmnitrixIcon size={20} className="text-[#4ade80] omni-glow" />
+              <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">
+                Mofe Omolade
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleGoHome}
+              className="group inline-flex items-center gap-2.5 text-white hover:text-white transition-colors bg-transparent border-none p-0 cursor-pointer"
+            >
+              <OmnitrixIcon
+                size={20}
+                className="text-[#4ade80] transition-transform duration-500 group-hover:rotate-90 omni-glow"
+              />
+              <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">
+                Mofe Omolade
+              </span>
+            </button>
+          )}
 
           <nav aria-label="Main" className="flex items-center gap-5 sm:gap-7">
             <button

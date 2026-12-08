@@ -21,7 +21,7 @@ export const experience = [
     dates: 'Sep 2025 – Aug 2026',
   },
   {
-    role: 'Electrical Engineering Research Assistant',
+    role: 'EE Research Assistant',
     org: 'University of Calgary',
     dates: 'Jul 2023 – Aug 2023',
   },
@@ -73,6 +73,13 @@ export const projects = [
     desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency.',
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
+    model: {
+      src: '/lipo_buck_model.stl',
+      trimBottomZ: -1.68,
+      motion: 'top-showcase',
+      scale: 0.82,
+      offsetY: 0.14,
+    },
     decisions: [
       {
         title: "Discrete components vs. a controller IC",
@@ -127,11 +134,18 @@ export const projects = [
   },
   {
     id: 'battery-pack-boards',
-    title: 'Battery Module & Thermistor Boards',
-    heading: 'Battery Module & Thermistor Boards',
+    title: 'Battery Management System',
+    heading: 'Battery Management System',
     status: 'In progress',
-    desc: 'Daughterboards and thermistor sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
+    desc: 'BMS daughterboards and thermistor temperature sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
     tech: ['Altium', 'LTspice', 'ADBMS',],
+    model: {
+      src: '/module_board_model.stl',
+      trimBottomZ: -1.68,
+      rotateZ: Math.PI / 2,
+      motion: 'top-showcase',
+      scale: 1.15,
+    },
     decisions: [
       {
         title: "Restoring ADBMS bidirectional communication",
@@ -178,6 +192,12 @@ export const projects = [
     heading: '4-Channel Motor Controller',
     desc: 'Custom 4-channel motor controller PCB with 150W continuous power and CAN communication.',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
+    model: {
+      src: '/motor_controller_model.stl',
+      motion: 'dual-sided',
+      scale: 0.68,
+      offsetY: 0.18,
+    },
     decisions: [
       {
         title: "Dev board shield vs. bare MCU",
@@ -224,6 +244,29 @@ export const projects = [
     heading: 'Self-Balancing Robot',
     desc: 'Self-balancing robot on an ESP32-C3 with a from-scratch IMU driver and PID control.',
     tech: ['ESP32', 'C/C++', 'I2C'],
+    model: {
+      src: '/pid_robot_model.STL',
+      rotateX: Math.PI,
+      rotateY: -Math.PI / 2,
+      motion: 'turntable',
+      scale: 0.72,
+      offsetY: 0.14,
+      excludeBoxes: [
+        { minX: 62, maxX: 98, minY: 100.15, maxY: 120, minZ: 42, maxZ: 148 },
+      ],
+      fillHorizontalPlates: {
+        minX: 5.69,
+        maxX: 85.69,
+        minZ: 30.34,
+        maxZ: 160.34,
+        radius: 7.0,
+        bands: [
+          [0.0855, 4.0855],
+          [48.0855, 52.0855],
+          [96.0855, 100.0855],
+        ],
+      },
+    },
     decisions: [
       {
         title: "ESP32 vs. Arduino Nano",

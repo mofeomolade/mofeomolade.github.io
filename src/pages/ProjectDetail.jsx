@@ -131,7 +131,7 @@ export default function ProjectDetail() {
         </div>
       </header>
 
-      {/* Top row: project gallery on left, cleanly aligned Overview / Videos & Links / Tools cards on right */}
+      {/* Top row: project gallery on left, cleanly aligned sidebar cards on right */}
       <div className="grid lg:grid-cols-5 gap-6">
         {hasGallery && (
           <div className="lg:col-span-3 relative lg:min-h-[27rem]">
