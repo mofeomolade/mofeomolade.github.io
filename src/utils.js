@@ -14,6 +14,5 @@ export function preloadImage(src) {
 }
 
 // Route chunk loaders shared by React.lazy() and hover/focus prefetching
-export const loadProjects = () => import('./pages/Projects');
 export const loadProjectDetail = () => import('./pages/ProjectDetail');
 export const loadNotFound = () => import('./pages/NotFound');

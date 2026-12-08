@@ -6,13 +6,64 @@ const Svg = ({ size = 24, fill = 'none', children, ...props }) => (
     viewBox="0 0 24 24"
     fill={fill}
     stroke={fill === 'none' ? 'currentColor' : undefined}
-    strokeWidth="2"
+    strokeWidth="1.75"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
     {...props}
   >
     {children}
+  </svg>
+);
+
+/**
+ * Minimalist geometric Omnitrix hourglass emblem.
+ * Uses crisp vector geometry so it reads cleanly at 14px–48px without looking cartoonish.
+ */
+export const OmnitrixIcon = ({ size = 20, className = '', active = false, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+    {...props}
+  >
+    {/* Outer dial bezel */}
+    <circle
+      cx="16"
+      cy="16"
+      r="14.25"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeOpacity={active ? '0.85' : '0.45'}
+    />
+    {/* Subtle cardinal bezel ticks */}
+    <path
+      d="M16 1.75V4M16 28V30.25M1.75 16H4M28 16H30.25"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeOpacity={active ? '0.7' : '0.3'}
+      strokeLinecap="round"
+    />
+    {/* Inner core ring */}
+    <circle
+      cx="16"
+      cy="16"
+      r="10.4"
+      fill="#060A0E"
+      stroke="currentColor"
+      strokeWidth="0.9"
+      strokeOpacity={active ? '0.55' : '0.28'}
+    />
+    {/* Iconic hourglass silhouette */}
+    <path
+      d="M9.6 7.8H22.4L16 16L22.4 24.2H9.6L16 16L9.6 7.8Z"
+      fill="currentColor"
+      fillOpacity={active ? '0.96' : '0.85'}
+    />
   </svg>
 );
 
@@ -70,6 +121,41 @@ export const ArrowRightIcon = (p) => (
   <Svg {...p}>
     <line x1="5" y1="12" x2="19" y2="12" />
     <polyline points="12 5 19 12 12 19" />
+  </Svg>
+);
+
+export const ChevronLeftIcon = (p) => (
+  <Svg strokeWidth="1.9" {...p}>
+    <polyline points="15 5 8 12 15 19" />
+  </Svg>
+);
+
+export const ChevronRightIcon = (p) => (
+  <Svg strokeWidth="1.9" {...p}>
+    <polyline points="9 5 16 12 9 19" />
+  </Svg>
+);
+
+export const ArrowUpRightIcon = (p) => (
+  <Svg {...p}>
+    <line x1="7" y1="17" x2="17" y2="7" />
+    <polyline points="7 7 17 7 17 17" />
+  </Svg>
+);
+
+export const CubeIcon = (p) => (
+  <Svg {...p}>
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+    <line x1="12" y1="22.08" x2="12" y2="12" />
+  </Svg>
+);
+
+export const ImageIcon = (p) => (
+  <Svg {...p}>
+    <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
   </Svg>
 );
 

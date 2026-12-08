@@ -1,17 +1,16 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ExternalLinkIcon, GithubIcon, LinkedinIcon, MailIcon } from './components/icons';
-import { useDocumentTitle } from './hooks';
-import { asset, loadNotFound, loadProjectDetail, loadProjects } from './utils';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ArrowUpRightIcon, GithubIcon, LinkedinIcon, MailIcon, OmnitrixIcon } from './components/icons';
+import AboutOverlay from './components/AboutOverlay';
+import Starfield from './components/Starfield';
+import { TransitionProvider } from './components/TransitionProvider';
+import { bootState } from './bootState';
+import { useDocumentTitle, useTransformNavigate } from './hooks';
+import { asset, loadNotFound, loadProjectDetail } from './utils';
 import Home from './pages/Home';
 
-// Only the visited route's code is downloaded
-const Projects = lazy(loadProjects);
 const ProjectDetail = lazy(loadProjectDetail);
 const NotFound = lazy(loadNotFound);
-
-const navClass = ({ isActive }) =>
-  `transition-colors ${isActive ? 'text-cyan-400' : 'text-neutral-400 hover:text-white'}`;
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -21,65 +20,153 @@ function ScrollToTop() {
   return null;
 }
 
-function HomeRoute() {
+function HomeRoute({ onBootStateChange }) {
   useDocumentTitle('');
-  return <Home />;
+  return <Home onBootStateChange={onBootStateChange} />;
 }
 
-function ProjectsRoute() {
-  useDocumentTitle('Projects');
-  return <Projects />;
-}
+const openExternal = (url) => {
+  window.open(url, '_blank', 'noopener,noreferrer');
+};
 
-const socialLink = 'text-neutral-500 hover:text-cyan-400 transition-all hover:-translate-y-1 duration-300';
-const wrap = 'w-full max-w-6xl mx-auto px-5 sm:px-8 md:px-10';
+const socialBtn =
+  'text-neutral-500 hover:text-[#4ade80] transition-all hover:-translate-y-0.5 duration-300 bg-transparent border-none p-0 cursor-pointer';
+const wrap = 'w-full max-w-[82rem] mx-auto px-5 sm:px-8 md:px-12';
 
-export default function App() {
+function AppShell() {
+  const { pathname } = useLocation();
+  const transformTo = useTransformNavigate();
+  const isHome = pathname === '/';
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [homeChromeReady, setHomeChromeReady] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    return bootState.done;
+  });
+
+  const chromeVisible = !isHome || homeChromeReady;
+
+  const handleGoHome = () => {
+    if (!isHome) {
+      transformTo('/', 'return');
+    }
+  };
+
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className={`${isHome ? 'h-dvh overflow-hidden' : 'min-h-dvh'} flex flex-col relative`}>
+      <Starfield />
       <ScrollToTop />
 
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#04060b]/75 backdrop-blur-md">
-        <div className={`${wrap} h-16 flex items-center justify-between`}>
-          <nav aria-label="Main" className="flex gap-5 md:gap-8 font-mono text-xs md:text-sm tracking-widest items-center">
-            <NavLink to="/" end className={navClass}>[ Home ]</NavLink>
-            <NavLink to="/projects" className={navClass} onPointerEnter={loadProjects} onFocus={loadProjects}>[ Projects ]</NavLink>
+      {/* Minimal cosmic header */}
+      <header
+        className={`sticky top-0 z-40 border-b border-white/[0.05] bg-[#040608]/75 backdrop-blur-xl transition-opacity duration-500 ${
+          chromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className={`${wrap} h-16 flex items-center justify-between gap-4`}>
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="group inline-flex items-center gap-2.5 text-white hover:text-white transition-colors bg-transparent border-none p-0 cursor-pointer"
+          >
+            <OmnitrixIcon
+              size={20}
+              className="text-[#4ade80] transition-transform duration-500 group-hover:rotate-90 omni-glow"
+            />
+            <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">
+              Mofe Omolade
+            </span>
+          </button>
+
+          <nav aria-label="Main" className="flex items-center gap-5 sm:gap-7">
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              aria-haspopup="dialog"
+              className="text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+            >
+              About Me
+            </button>
+            <button
+              type="button"
+              onClick={() => openExternal(asset('resume.pdf'))}
+              className="inline-flex items-center gap-1 text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+            >
+              Resume <ArrowUpRightIcon size={13} className="opacity-70" />
+            </button>
           </nav>
-          <a href={asset('resume.pdf')} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 font-mono text-xs md:text-sm tracking-widest text-neutral-400 hover:text-white transition-colors">
-            Resume <ExternalLinkIcon size={13} className="opacity-80" />
-          </a>
         </div>
       </header>
 
-      <main className={`${wrap} flex-1 pt-6 md:pt-10 pb-16 md:pb-24`}>
-        <Suspense fallback={<div className="h-64 rounded-2xl border border-white/[0.05] bg-[#080c14]/40 img-shimmer" aria-busy="true" />}>
+      <main
+        className={`${wrap} relative z-10 flex-1 flex flex-col ${
+          isHome ? 'py-2 justify-center overflow-hidden' : 'pt-8 md:pt-12 pb-16 md:pb-24'
+        }`}
+      >
+        <Suspense
+          fallback={
+            <div
+              className="h-72 rounded-2xl border border-white/[0.05] bg-[#080c11]/50 img-shimmer"
+              aria-busy="true"
+            />
+          }
+        >
           <Routes>
-            <Route path="/" element={<HomeRoute />} />
-            <Route path="/projects" element={<ProjectsRoute />} />
+            <Route path="/" element={<HomeRoute onBootStateChange={setHomeChromeReady} />} />
+            <Route path="/projects" element={<Navigate to="/" replace />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
 
-      <footer className="border-t border-white/[0.06]">
-        <div className={`${wrap} py-8 flex justify-between items-center font-mono text-xs text-neutral-600`}>
-          <div className="flex items-center gap-6">
-            <a href="https://github.com/mofeomolade" target="_blank" rel="noreferrer" aria-label="GitHub profile" className={socialLink}>
-              <GithubIcon size={20} />
-            </a>
-            <a href="https://linkedin.com/in/momolade" target="_blank" rel="noreferrer" aria-label="LinkedIn profile" className={socialLink}>
-              <LinkedinIcon size={20} />
-            </a>
-            <a href="mailto:omolade.mofe@gmail.com" aria-label="Email" className={socialLink}>
-              <MailIcon size={20} />
-            </a>
+      {/* Quiet minimal footer — buttons avoid Chrome's bottom-left URL preview popup on hover */}
+      <footer
+        className={`relative z-10 border-t border-white/[0.05] transition-opacity duration-500 ${
+          chromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className={`${wrap} py-6 flex items-center gap-4 text-xs text-neutral-500`}>
+          <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => openExternal('https://github.com/mofeomolade')}
+              aria-label="GitHub profile"
+              className={socialBtn}
+            >
+              <GithubIcon size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => openExternal('https://linkedin.com/in/momolade')}
+              aria-label="LinkedIn profile"
+              className={socialBtn}
+            >
+              <LinkedinIcon size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                window.location.href = 'mailto:omolade.mofe@gmail.com';
+              }}
+              aria-label="Email"
+              className={socialBtn}
+            >
+              <MailIcon size={18} />
+            </button>
           </div>
-          <span className="tracking-widest uppercase opacity-60 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" aria-hidden="true" /> Status: Online
-          </span>
         </div>
       </footer>
+
+      {aboutOpen && <AboutOverlay onClose={() => setAboutOpen(false)} />}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <TransitionProvider>
+      <AppShell />
+    </TransitionProvider>
   );
 }

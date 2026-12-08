@@ -69,7 +69,7 @@ export const projects = [
   {
     id: 'buck-converter',
     title: '5V Buck Converter',
-    heading: '5V Asynchronous Buck Converter',
+    heading: '5V Buck Converter',
     desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency.',
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
@@ -175,7 +175,7 @@ export const projects = [
   {
     id: 'motor-controller',
     title: '4-Channel Motor Controller',
-    heading: 'Custom 4-Channel Motor Controller',
+    heading: '4-Channel Motor Controller',
     desc: 'Custom 4-channel motor controller PCB with 150W continuous power and CAN communication.',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     decisions: [
@@ -265,7 +265,8 @@ export const projects = [
     ],
   },
   */
- {
+  /*
+  {
     id: 'hud',
     title: 'HUD Speedometer',
     heading: 'HUD Speedometer',
@@ -283,13 +284,13 @@ export const projects = [
     gallery: [
       { src: '/hud-breadboard.jpg', caption: 'Breadboard prototype', alt: 'Breadboard Prototype', type: 'photo', cover: true },
       { src: '/HUD-driver-view.jpg', caption: 'HUD in driver view', alt: 'Driver View Dashboard', type: 'photo', cover:true }
-      /*{ src: '/HUD-Schematic.png', alt: 'HUD Schematic', type: 'photo', wide: true },*/
+      // { src: '/HUD-Schematic.png', alt: 'HUD Schematic', type: 'photo', wide: true },
     ],
   },
   {
     id: 'imu-tracker',
     title: 'IMU Pitch, Roll & Yaw Calculator',
-    heading: 'IMU Orientation Calculator',
+    heading: 'IMU Pitch, Roll & Yaw Calculator',
     desc: 'Firmware that fuses MPU-6050 IMU data to calculate orientation.',
     tech: ['ESP32', 'C/C++', 'I2C', 'Python'],
     repo: 'https://github.com/mofeomolade/IMU-Orientation-Tracker',
@@ -305,6 +306,7 @@ export const projects = [
     ],
     gallery: [{ src: '/IMU_breadboard.jpg', caption: 'Breadboard prototype', alt: 'ESP32 + IMU on breadboard', type: 'photo', fill: true}],
   },
+  */
   /*
   {
     id: 'drivetrain',

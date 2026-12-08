@@ -2,97 +2,336 @@
 
 :root {
   color-scheme: dark;
-  --bg: #04060b;
-  --accent: #06b6d4;
+  --bg: #040608;
+  --surface: #090d11;
+  --surface-hover: #0d1319;
+  --accent: #4ade80;
+  --accent-bright: #5eff78;
+  --accent-soft: rgb(74 222 128 / 0.14);
+  --font-display: 'Space Grotesk', Inter, system-ui, -apple-system, sans-serif;
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 *,
 *::before,
-*::after { box-sizing: border-box; }
+*::after {
+  box-sizing: border-box;
+}
 
 html {
   scroll-behavior: smooth;
   background: var(--bg);
+  overflow-x: clip;
   scrollbar-width: thin;
-  scrollbar-color: #1e293b transparent;
+  scrollbar-color: #1c242c transparent;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  color: #e5e5e5;
+  overflow-x: clip;
+  background: var(--bg);
+  color: #e4e7eb;
   text-align: left;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Layer 1: one soft glow in the centre of the viewport over a deep navy base (fixed = painted once) */
+/* Deep Alien X void backdrop */
 body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(55% 45% at 50% 50%, rgb(6 182 212 / 0.12), transparent 70%),
-    linear-gradient(180deg, #050912 0%, #04060b 60%);
-}
-
-/* Layer 2: faint dot grid, faded toward the bottom of the viewport */
-body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: radial-gradient(rgb(148 163 184 / 0.13) 1px, transparent 1.3px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse 95% 80% at 50% 0%, #000 25%, transparent 85%);
-  mask-image: radial-gradient(ellipse 95% 80% at 50% 0%, #000 25%, transparent 85%);
+  background:
+    radial-gradient(50% 42% at 50% 48%, rgb(74 222 128 / 0.055), transparent 68%),
+    radial-gradient(45% 40% at 85% 92%, rgb(148 163 184 / 0.04), transparent 70%),
+    linear-gradient(180deg, #05080c 0%, #030507 55%, #020305 100%);
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
 
-::selection { background: var(--accent); color: #000; }
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: var(--accent);
+  color: #030604;
+}
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 1.5px solid var(--accent);
   outline-offset: 3px;
   border-radius: 6px;
 }
 
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+/* Prevent browser bounding-box focus rectangles on clickable SVG wheel segments */
+svg g:focus,
+svg g:focus-visible,
+svg path:focus,
+svg path:focus-visible {
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: #1c242c;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2b3844;
+}
+
+.omni-glow {
+  filter: drop-shadow(0 0 8px rgb(82 255 106 / 0.35));
+}
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
+
 @keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
+
 @keyframes shimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
-.fade-in { animation: fade-in 0.18s ease-out both; }
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.22s ease-out both;
+}
+
+.fade-up {
+  animation: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal {
+  animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 65ms);
+}
 
 .img-shimmer {
-  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.05) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.045) 50%, transparent 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.6s ease-in-out infinite;
+  animation: shimmer 1.7s ease-in-out infinite;
 }
 
-/* Staggered entrance: <div className="reveal" style={{ '--i': 2 }}> */
-.reveal {
-  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 55ms);
+.pulse-soft {
+  animation: pulse-soft 3.2s ease-in-out infinite;
 }
-.fade-up { animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Omnitrix hologram wheel animations */
+@keyframes holo-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes holo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.86);
+    filter: brightness(1.7);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+.holo-float {
+  animation: holo-float 3.4s ease-in-out infinite;
+}
+
+.holo-enter {
+  animation: holo-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both, holo-float 3.8s ease-in-out 0.5s infinite;
+}
+
+.holo-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(82, 255, 106, 0.085) 3px,
+    rgba(82, 255, 106, 0.085) 4px
+  );
+}
+
+/* Integrated Omnitrix boot shockwave */
+@keyframes boot-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+.boot-ring {
+  animation: boot-ring 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Ben 10 green side-wipe project transition */
+@keyframes wipe-left-in {
+  from {
+    transform: translateX(-104%);
+  }
+  to {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes wipe-left-out {
+  from {
+    transform: translateX(0%);
+  }
+  to {
+    transform: translateX(-104%);
+  }
+}
+
+@keyframes wipe-right-in {
+  from {
+    transform: translateX(104%);
+  }
+  to {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes wipe-right-out {
+  from {
+    transform: translateX(0%);
+  }
+  to {
+    transform: translateX(104%);
+  }
+}
+
+@keyframes wipe-emblem-in {
+  0%, 50% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-35deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes wipe-seam-in {
+  0%, 65% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes return-pulse-in {
+  from {
+    opacity: 0;
+    transform: scale(1.45) rotate(25deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(0.92) rotate(0deg);
+  }
+}
+
+@keyframes return-pulse-out {
+  from {
+    opacity: 1;
+    transform: scale(0.92) rotate(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.55) rotate(-20deg);
+  }
+}
+
+.wipe-left-in {
+  animation: wipe-left-in 0.44s cubic-bezier(0.65, 0, 0.25, 1) forwards;
+}
+
+.wipe-left-out {
+  animation: wipe-left-out 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wipe-right-in {
+  animation: wipe-right-in 0.44s cubic-bezier(0.65, 0, 0.25, 1) forwards;
+}
+
+.wipe-right-out {
+  animation: wipe-right-out 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wipe-emblem-in {
+  animation: wipe-emblem-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wipe-seam-in {
+  animation: wipe-seam-in 0.46s ease-out forwards;
+}
+
+.return-pulse-in {
+  animation: return-pulse-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.return-pulse-out {
+  animation: return-pulse-out 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html {
+    scroll-behavior: auto;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
