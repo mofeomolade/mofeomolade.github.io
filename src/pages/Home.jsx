@@ -9,7 +9,7 @@ import { experience, gallery, languages, tools, getProject } from '../data/conte
 import { asset, loadProjectDetail, loadProjects, preloadImage } from '../utils';
 
 const INTRO =
-  "I'm a UBC Computer Engineering student with a passion for electronics. I love exploring anything related to robotics, EVs, embedded systems, semiconductors, and more!";
+  "Second-year UBC Computer Engineering student focusing on electrical hardware design. Currently building BMS hardware for UBC Formula Electric. Seeking hardware co-op for Summer '27.";
 
 const MAX_VISIBLE_ROLES = 4;
 

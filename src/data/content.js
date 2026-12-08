@@ -4,7 +4,7 @@
  */
 export const experience = [
   {
-    role: 'Electrical Team Member',
+    role: 'Electrical Hardware Designer',
     org: 'UBC Formula Electric',
     dates: 'Sep 2026 – Present',
     location: 'Vancouver, BC',
@@ -49,10 +49,10 @@ export const languages = [
  */
 export const gallery = [
   { src: '/PCB_Bringup.jpg', alt: 'Soldering a PCB at the lab bench', caption: 'PCB bring-up', pos: '35% 60%' },
-  { src: '/Robot_Testing.jpg', alt: 'Testing electronics on a robot with a multimeter', caption: 'Robot testing', pos: '60% 50%' },
   //{ src: '/motor_controller_top.jpg', alt: 'Custom 4-channel motor controller PCB', caption: 'Motor controller PCB' },
-  { src: '/motor_controller_testing1.jpg', alt: 'Motor controller on the test bench', caption: 'Hardware testing' },
+  //{ src: '/motor_controller_testing1.jpg', alt: 'Motor controller on the test bench', caption: 'Hardware testing' },
   { src: '/motor_controller_testing2.jpg', alt: 'Motor controller test setup', caption: 'Bench setup' },
+  { src: '/Robot_Testing.jpg', alt: 'Testing electronics on a robot with a multimeter', caption: 'Robot testing', pos: '60% 50%' },
   { src: '/HUD-driver-view.jpg', alt: 'Car HUD speedometer on the dashboard', caption: 'Car HUD speedometer' },
   { src: '/mini-rover-prototype.jpg', alt: 'Mini rover powertrain prototype', caption: 'Rover powertrain prototype' },
 ];
@@ -114,15 +114,62 @@ export const projects = [
     ],
     gallery: [
       { src: '/buck_3d_view.jpg', caption: '3D view', alt: '3D view', type: 'light', cover: true },
-      { src: '/buck_layout_rev3.jpg', caption: 'Initial layout', alt: 'Initial layout', type: 'light', cover: true },
+      { src: '/buck_layout_rev3.jpg', caption: 'Layout', alt: 'Layout', type: 'light', cover: true },
       { src: '/buck_power_stage.png', caption: 'Power stage schematic', alt: 'Power stage', type: 'light', cover: true },
       { src: '/buck_control_stage.png', caption: 'Control stage schematic', alt: 'Control stage', type: 'light', cover: true},
       { src: '/bode_plots.png', caption: 'Compensator Bode plots', alt: 'Bode plots', type: 'light', cover: true },
-      { src: '/buck_25V.png', caption: '25.2 V soft-start', alt: '25.2 V closed loop sim', type: 'dark', wide: true},
+      { src: '/buck_25V.png', caption: '25.2 V input soft-start', alt: '25.2 V input soft-start', type: 'dark', wide: true},
       //{ src: '/buck_20V.png', caption: '20 V soft-start', alt: '20 V closed loop sim', type: 'dark', wide: true},
-      { src: '/buck_18V.png', caption: '18 V soft-start', alt: '18 V closed loop sim', type: 'dark', wide: true},
+      { src: '/buck_18V.png', caption: '18 V input soft-start', alt: '18 V input soft-start', type: 'dark', wide: true},
       { src: '/vramp.png', caption: '555 sawtooth wave', alt: '555 sawtooth wave', type: 'dark', wide: true},
       { src: '/vramp_fft.png', caption: 'Sawtooth wave FFT', alt: 'Sawtooth wave FFT', type: 'dark', wide: true},
+    ],
+  },
+  {
+    id: 'battery-pack-boards',
+    title: 'Battery Module & Thermistor Boards',
+    heading: 'Battery Module & Thermistor Boards',
+    status: 'In progress',
+    desc: 'Daughterboards and thermistor sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
+    tech: ['Altium', 'LTspice', 'ADBMS',],
+    decisions: [
+      {
+        title: "Restoring ADBMS bidirectional communication",
+        chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
+        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. ",
+      },
+      {
+        title: "Internal vs. external cell balancing",
+        chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
+        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
+      },
+      {
+        title: "SMD vs. through hole balancing resistors",
+        chose: "Through hole axial resistors instead of 2512 SMD resistors",
+        why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125°C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
+        tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since though resistors mostly dissipate heat through their body, adding an extended solder mask to the through hole pads would have a minimal impact on limiting temperature rise"
+      },
+    ],
+    highlights: [
+      ['Overview', 'Executed schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor IC to measure pack voltage, temperature, and balance cells.'],
+      ['Cell Balancing', 'Transitioned cell balancing from internal ADBMS switching to discrete external MOSFETs, resolving thermal throttling faults and reducing pack equalization time by 10%.'],
+      ['Thermal Calculations', 'Performed power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temperature rise below 90 °C and protect sensitive digital components.'],
+      ['Simulations', 'Performed SPICE simulations to validate ADBMS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
+      ['Bring-up & Testing', 'Led PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
+    ],
+    links: [
+      ['Planning Document', "https://drive.google.com/file/d/14X7MDwbFPMXmahca73Vlu6iIVlCnqPm_/view?usp=sharing"]
+    ],
+    gallery: [
+      { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
+      { src: '/module_layout.jpg', caption: 'Module Layout', alt: 'Module Layout', type: 'light', cover: true },
+      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
+      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADBMS schematic', type: 'light', cover: true },
+      { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
+      { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
+      { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
+      { src: '/thermistor_3d.png', caption: 'Thermistor 3D view', alt: 'Thermistor 3D view', type: 'light', cover: true },
+      { src: '/thermistor_schematic.png', caption: 'Thermistor schematic', alt: 'Thermistor schematic', type: 'light', cover: true },
     ],
   },
   {
@@ -157,9 +204,9 @@ export const projects = [
       ['PCB Layout', 'Applied DFM principles across the 8-layer stackup, sizing thermal reliefs and component clearances for manual SMT assembly and utilizing large trace widths and polygon pours for continuous 3A current draw.'],
     ],
     links: [
-      ['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
+      //['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
       ['Hardware Testing Video', 'https://drive.google.com/file/d/1u668nQbwF0ZwOWNwbAeJjb9NH0hfOCJF/view?usp=sharing'],
-      ['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
+      //['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
     ],
     gallery: [
       //{ src: '/motor_controller_top.jpg', caption: 'PCB top view', alt: 'Motor Controller Top View', type: 'photo', cover: true },
@@ -167,49 +214,8 @@ export const projects = [
       //{ src: '/updated-motor-driver-module-layout.png', caption: 'PCB layout', alt: 'Motor Driver Layout', type: 'photo', wide: true },
       //{ src: '/motor-driver-module-schematic.png', alt: 'Motor Driver Module Schematic', type: 'photo', wide: true },
       //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Motor Driver H-Bridge Schematic', type: 'photo', cover: true },
-      { src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Motor Controller Testing Setup 1', type: 'photo', cover: true },
-      { src: '/motor_controller_testing2.jpg', caption: 'Hardware test setup 2', alt: 'Motor Controller Testing Setup 2', type: 'photo', cover: true },
-    ],
-  },
-   {
-    id: 'battery-pack-boards',
-    title: 'Battery Module & Thermistor Boards',
-    heading: 'Battery Module & Thermistor Boards',
-    status: 'In progress',
-    desc: 'Daughterboards and thermistor sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
-    tech: ['Altium', 'LTspice', 'ADBMS',],
-    decisions: [
-      {
-        title: "Restoring ADBMS bidirectional communication",
-        chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
-        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. ",
-      },
-      {
-        title: "Internal vs. external cell balancing",
-        chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
-        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
-      },
-    ],
-    highlights: [
-      ['Overview', 'Executed schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor IC to measure pack voltage, temperature, and balance cells.'],
-      ['Cell Balancing', 'Transitioned cell balancing from internal ADBMS switching to discrete external MOSFETs, resolving thermal throttling faults and reducing pack equalization time by 10%.'],
-      ['Thermal Calculations', 'Performing power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temperature rise below 90 °C and protect sensitive digital components.'],
-      ['Simulations', 'Performing SPICE simulations to validate ADBMS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
-      ['Bring-up & Testing', 'Leading PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
-    ],
-    links: [
-      ['Planning Document', "https://drive.google.com/file/d/14X7MDwbFPMXmahca73Vlu6iIVlCnqPm_/view?usp=sharing"]
-    ],
-    gallery: [
-      { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
-      { src: '/module_layout.jpg', caption: 'Module Layout', alt: 'Module Layout', type: 'light', cover: true },
-      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
-      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADBMS schematic', type: 'light', cover: true },
-      { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
-      { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
-      { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
-      { src: '/thermistor_3d.png', caption: 'Thermistor 3D view', alt: 'Thermistor 3D view', type: 'light', cover: true },
-      { src: '/thermistor_schematic.png', caption: 'Thermistor schematic', alt: 'Thermistor schematic', type: 'light', cover: true },
+      //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Motor Controller Testing Setup 1', type: 'photo', cover: true },
+      { src: '/motor_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Motor Controller Testing Setup', type: 'photo', cover: true },
     ],
   },
   {
@@ -237,6 +243,7 @@ export const projects = [
       { src: '/PID_Robot_Schematic.png', caption: 'Circuit schematic', alt: 'PID Robot Schematic', type: 'light', cover: true },
     ],
   },
+  /*
   {
     id: 'electric-longboard',
     title: 'Electric Longboard',
@@ -252,9 +259,31 @@ export const projects = [
       ['Power Architecture', 'Remote is powered off a rechargeable 1S LiPo battery. Nominal 3.7V is stepped down to 3.3V to power MCU and sensors. 6S LiPo battery powers the VCU and ESCs. 22V is stepped down to 5V/3.3V to power MCU, CAN transceiver, and other peripherals.']
     ],
     links: [
-      ['Planning Document', 'https://drive.google.com/drive/home']
+      ['Planning Document', 'https://drive.google.com/file/d/1Zfo0hmTp-1enxdhDhP6BgpCELr7UtV50/view?usp=sharing']
     ],
     gallery: [
+    ],
+  },
+  */
+ {
+    id: 'hud',
+    title: 'HUD Speedometer',
+    heading: 'HUD Speedometer',
+    desc: 'Heads-up display speedometer built from an Arduino Nano, GPS module, and OLED.',
+    tech: ['Arduino', 'GNSS', 'C/C++', 'SPI'],
+    repo: 'https://github.com/mofeomolade/Arduino-Speedometer-HUD',
+    highlights: [
+      ['Embedded Programming', 'Developed a low-latency speedometer using an Arduino Nano, GY-NEO6MV2 module, and SPI OLED display.'],
+      ['Data Processing', 'Wrote firmware to parse NMEA data streams to compute velocity within 5% of the factory speedometer.'],
+      ['Electronics Integration', "Safely integrated with the vehicle's 14V input using a USB-C to DIN converter to supply the Arduino Vin."],
+    ],
+    links: [
+      ['Demonstration Video', 'https://drive.google.com/file/d/1bXU-WOvz6mYj_RZd-T5iZxPks0LKFZjZ/view?usp=sharing'],
+    ],
+    gallery: [
+      { src: '/hud-breadboard.jpg', caption: 'Breadboard prototype', alt: 'Breadboard Prototype', type: 'photo', cover: true },
+      { src: '/HUD-driver-view.jpg', caption: 'HUD in driver view', alt: 'Driver View Dashboard', type: 'photo', cover:true }
+      /*{ src: '/HUD-Schematic.png', alt: 'HUD Schematic', type: 'photo', wide: true },*/
     ],
   },
   {
@@ -276,27 +305,7 @@ export const projects = [
     ],
     gallery: [{ src: '/IMU_breadboard.jpg', caption: 'Breadboard prototype', alt: 'ESP32 + IMU on breadboard', type: 'photo', fill: true}],
   },
-  {
-    id: 'hud',
-    title: 'Car HUD Speedometer',
-    heading: 'Car HUD Speedometer',
-    desc: 'Heads-up display speedometer built from an Arduino Nano, GPS module, and OLED.',
-    tech: ['Arduino', 'GNSS', 'C/C++', 'SPI'],
-    repo: 'https://github.com/mofeomolade/Arduino-Speedometer-HUD',
-    highlights: [
-      ['Embedded Programming', 'Developed a low-latency speedometer using an Arduino Nano, GY-NEO6MV2 module, and SPI OLED display.'],
-      ['Data Processing', 'Wrote firmware to parse NMEA data streams to compute velocity within 5% of the factory speedometer.'],
-      ['Electronics Integration', "Safely integrated with the vehicle's 14V input using a USB-C to DIN converter to supply the Arduino Vin."],
-    ],
-    links: [
-      ['Demonstration Video', 'https://drive.google.com/file/d/1bXU-WOvz6mYj_RZd-T5iZxPks0LKFZjZ/view?usp=sharing'],
-    ],
-    gallery: [
-      { src: '/hud-breadboard.jpg', caption: 'Breadboard prototype', alt: 'Breadboard Prototype', type: 'photo', cover: true },
-      { src: '/HUD-driver-view.jpg', caption: 'HUD in driver view', alt: 'Driver View Dashboard', type: 'photo', cover:true }
-      /*{ src: '/HUD-Schematic.png', alt: 'HUD Schematic', type: 'photo', wide: true },*/
-    ],
-  },
+  /*
   {
     id: 'drivetrain',
     title: '6-Wheel Rover Powertrain',
@@ -326,6 +335,7 @@ export const projects = [
       { src: '/mini-rover-block-diagram.png', caption: 'System block diagram', alt: 'Mini Rover Block Diagram', type: 'light', cover: true},
     ],
   },
+  */
 ];
 
 export const getProject = (id) => projects.find((p) => p.id === id);
