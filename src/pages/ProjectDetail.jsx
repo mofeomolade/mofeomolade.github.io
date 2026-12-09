@@ -1,5 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { bootState } from '../bootState';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -97,6 +98,14 @@ export default function ProjectDetail() {
   const project = getProject(id);
 
   useDocumentTitle(project ? project.title : 'Not found');
+
+  useEffect(() => {
+    if (project?.id) {
+      bootState.lastProjectId = project.id;
+      bootState.done = true;
+    }
+  }, [project?.id]);
+
   if (!project) return <NotFound />;
 
   const hasGallery = project.gallery.length > 0;

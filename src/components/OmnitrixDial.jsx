@@ -10,144 +10,72 @@ const loadStlCache = () => import('./stlCache');
 const PcbHologram = lazy(loadPcbHologram);
 
 /**
- * Crisp minimalist green hardware hologram icons for each project.
+ * Classic Omnitrix-style Ben 10 alien silhouettes paired to each hardware project:
+ * - motor-controller     -> Four Arms (4-channel drive)
+ * - pid-robot            -> XLR8 (high-speed wheeled balancing)
+ * - buck-converter       -> Feedback (energy regulation & voltage feedback loop)
+ * - battery-pack-boards  -> Buzzshock (living rechargeable battery cell)
  */
-function ProjectHoloIcon({ id, size = 32, className = '' }) {
-  const common = {
+function ProjectHoloIcon({ id, size = 38, className = '' }) {
+  const silhouette = {
     width: size,
     height: size,
-    viewBox: '0 0 32 32',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.75,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
+    viewBox: '0 0 64 64',
+    fill: 'currentColor',
+    stroke: 'none',
+    shapeRendering: 'geometricPrecision',
     className,
     'aria-hidden': true,
   };
 
   switch (id) {
-    case 'buck-converter':
-      // Classic asynchronous buck converter topology: switch, freewheeling diode, inductor, output cap
-      return (
-        <svg {...common} strokeWidth={1.55}>
-          {/* Input/output terminals */}
-          <circle cx="2.5" cy="9" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="2.5" cy="24" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="29.5" cy="9" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="29.5" cy="24" r="1.1" fill="currentColor" stroke="none" />
-
-          {/* Top rail: Vin -> Switch S1 -> SW node -> Inductor L -> Output node -> Vout */}
-          <path d="M3.5 9H5.2L9.4 5.8" />
-          <path d="M9.6 9H13.5" />
-          {/* 3-turn Inductor L */}
-          <path d="M13.5 9a1.65 2.1 0 0 1 3.3 0 1.65 2.1 0 0 1 3.3 0 1.65 2.1 0 0 1 3.3 0H28.5" />
-
-          {/* Switch node & freewheeling diode FD (cathode at top, anode at GND) */}
-          <circle cx="11.2" cy="9" r="1" fill="currentColor" stroke="none" />
-          <line x1="11.2" y1="9" x2="11.2" y2="14" />
-          <line x1="8.8" y1="14" x2="13.6" y2="14" />
-          <polygon
-            points="11.2,14.3 8.8,19 13.6,19"
-            fill="currentColor"
-            fillOpacity="0.22"
-          />
-          <line x1="11.2" y1="19" x2="11.2" y2="24" />
-
-          {/* Output capacitor C */}
-          <circle cx="25.6" cy="9" r="1" fill="currentColor" stroke="none" />
-          <line x1="25.6" y1="9" x2="25.6" y2="15" />
-          <line x1="22.8" y1="15" x2="28.4" y2="15" />
-          <line x1="22.8" y1="18" x2="28.4" y2="18" />
-          <line x1="25.6" y1="18" x2="25.6" y2="24" />
-
-          {/* Bottom ground rail */}
-          <line x1="3.5" y1="24" x2="28.5" y2="24" />
-        </svg>
-      );
-    case 'battery-pack-boards':
-      return (
-        <svg {...common}>
-          <rect x="6" y="7" width="20" height="19" rx="2.5" />
-          <path d="M12 4h8" />
-          <path
-            d="M17.2 11.5L13 17h4.2l-1.4 4.8L20 16h-4.2l1.4-4.5Z"
-            fill="currentColor"
-            fillOpacity="0.22"
-          />
-        </svg>
-      );
     case 'motor-controller':
-      // Crisp 8-tooth precision mechanical gear / motor rotor
+      // Four Arms — broad-shouldered 4-armed silhouette with forearm spikes & 2-toed stance
       return (
-        <svg {...common} strokeWidth={1.65}>
-          <path
-            d="M14 4.2h4l.7 2.8a9.2 9.2 0 0 1 2.2.9l2.5-1.5 2.8 2.8-1.5 2.5a9.2 9.2 0 0 1 .9 2.2l2.8.7v4l-2.8.7a9.2 9.2 0 0 1-.9 2.2l1.5 2.5-2.8 2.8-2.5-1.5a9.2 9.2 0 0 1-2.2.9l-.7 2.8h-4l-.7-2.8a9.2 9.2 0 0 1-2.2-.9l-2.5 1.5-2.8-2.8 1.5-2.5a9.2 9.2 0 0 1-.9-2.2l-2.8-.7v-4l2.8-.7a9.2 9.2 0 0 1 .9-2.2L5.8 9.2l2.8-2.8 2.5 1.5a9.2 9.2 0 0 1 2.2-.9L14 4.2Z"
-            fill="currentColor"
-            fillOpacity="0.12"
-          />
-          <circle cx="16" cy="16" r="4.4" />
-          <circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" />
+        <svg {...silhouette}>
+          <path d="M32 6C35 6 36.2 7.6 36 10.5L36.5 11.5C42 12.2 47.4 13.8 50.2 16.5C52.2 18.4 53 21.3 52.8 24.4L55.4 22.8L54.6 26.5L56.8 26.2L54.8 29.5L56.2 30.2L52.6 34.8C53.2 37.2 53.8 39.2 53.4 40.8C53.6 42.4 52.8 43.9 51.6 44.2C50.4 44.5 49.6 43.6 49.4 42.3L48.8 43.1C48 43.4 47.2 42.5 47.4 41.2L48.3 39.2C49 36.4 48.8 32.8 47.2 28.5L47.2 23.8C46.4 24.8 45.6 26.6 45.2 29.5L45.2 33.4L46.5 34.5L45.2 37.5L45.2 40.6C45.6 42.4 45.5 44.8 44.8 45.8C43.9 46.8 42.8 46.2 42.4 44.8L41.8 44.3C41.2 44.2 40.8 43.2 41.2 41.8L41.8 39.8C42 36.2 41.4 32 40.2 28C39.2 30.4 38.6 32.8 38.6 34.8C39.2 36.4 39.6 37.8 39.4 39.2C40 41.5 40 43.4 39.5 45.2L38.8 46.8C39.8 48.8 39.8 51.2 38.4 53.2C40.4 54.4 42.4 55.6 42.8 57.1C43.1 58.3 41.8 59.1 40.4 58.4L38.4 57.1L38.1 58.9C37.4 59.8 35.4 59.5 34.5 58.2C33.8 57.1 33.9 55.2 34.4 52.8C35 50.2 35 47.2 34.4 42.2L32 37.6L29.6 42.2C29 47.2 29 50.2 29.6 52.8C30.1 55.2 30.2 57.1 29.5 58.2C28.6 59.5 26.6 59.8 25.9 58.9L25.6 57.1L23.6 58.4C22.2 59.1 20.9 58.3 21.2 57.1C21.6 55.6 23.6 54.4 25.6 53.2C24.2 51.2 24.2 48.8 25.2 46.8L24.5 45.2C24 43.4 24 41.5 24.6 39.2C24.4 37.8 24.8 36.4 25.4 34.8C25.4 32.8 24.8 30.4 23.8 28C22.6 32 22 36.2 22.2 39.8L22.8 41.8C23.2 43.2 22.8 44.2 22.2 44.3L21.6 44.8C21.2 46.2 20.1 46.8 19.2 45.8C18.5 44.8 18.4 42.4 18.8 40.6L18.8 37.5L17.5 34.5L18.8 33.4L18.8 29.5C18.4 26.6 17.6 24.8 16.8 23.8L16.8 28.5C15.2 32.8 15 36.4 15.7 39.2L16.6 41.2C16.8 42.5 16 43.4 15.2 43.1L14.6 42.3C14.4 43.6 13.6 44.5 12.4 44.2C11.2 43.9 10.4 42.4 10.6 40.8C10.2 39.2 10.8 37.2 11.4 34.8L7.8 30.2L9.2 29.5L7.2 26.2L9.4 26.5L8.6 22.8L11.2 24.4C11 21.3 11.8 18.4 13.8 16.5C16.6 13.8 22 12.2 27.5 11.5L28 10.5C27.8 7.6 29 6 32 6Z" />
         </svg>
       );
+
     case 'pid-robot':
-      // Minimal front-view two-wheel self-balancing robot
+      // XLR8 — aerodynamic speedster silhouette in mid-stride with 3 claws, back fin, tail & wheeled feet
       return (
-        <svg {...common} strokeWidth={1.7}>
-          {/* Left & right wheels (vertical pill profile) */}
-          <rect
-            x="5"
-            y="14"
-            width="3.6"
-            height="11"
-            rx="1.8"
-            fill="currentColor"
-            fillOpacity="0.2"
-          />
-          <rect
-            x="23.4"
-            y="14"
-            width="3.6"
-            height="11"
-            rx="1.8"
-            fill="currentColor"
-            fillOpacity="0.2"
-          />
-          {/* Axle connecting wheels to chassis */}
-          <line x1="8.6" y1="19.5" x2="11" y2="19.5" />
-          <line x1="21" y1="19.5" x2="23.4" y2="19.5" />
-          {/* Upright central chassis */}
-          <rect
-            x="11"
-            y="8"
-            width="10"
-            height="13.5"
-            rx="2"
-            fill="currentColor"
-            fillOpacity="0.12"
-          />
-          {/* Minimal IMU / balance indicator */}
-          <line x1="13.5" y1="12.5" x2="18.5" y2="12.5" />
-          <circle cx="16" cy="16.5" r="1.25" fill="currentColor" stroke="none" />
+        <svg {...silhouette}>
+          <path d="M29.6 9.5C23.4 9.8 17.5 13.2 15.8 17.8C14.8 20.6 16.4 23.8 19.2 24.6L20.8 23.8C19.2 26.4 16.8 28.6 14.4 29.8C11.4 29.8 8.6 30.6 7.5 31.8C9.4 32 11.8 31.8 13.5 32.1C11.2 33.4 9.3 34.8 8.5 36C10.8 35.6 13.2 34.4 14.8 33.8C13.2 35.6 11.8 37.2 11.4 38.5C13.5 37.6 15.8 35.6 17.5 33.4C20.2 31.6 22.8 30.2 25.4 29.4L27.5 31.4C24.5 32.8 21.8 34.6 20.8 36.8C22 37.2 23.8 36.6 25.4 35.8C22.8 38.6 22 41.6 23.2 44.2C24.6 46.8 27.8 48.2 30.2 49.2C28.4 50.8 25.4 52.6 22.4 53.6C20.2 54.4 20.8 57.4 23.6 57.4C26.4 57.4 28.4 55.2 30.2 53.2C32.2 51.2 34.4 49.4 35.4 47.6C32.4 46.8 29.4 45.2 28.6 42.8C28.2 41.2 30.4 39.2 33.8 37.6C35.6 41.4 38.6 44.4 41.4 47.2C42.6 49.8 43.2 52.6 43.4 55.2C43.6 58.2 48.4 58.6 49.2 55.6C49.8 53.4 48 51.2 46.6 49.4C45.2 45.6 43.2 41.8 41.6 38.8C46.8 38.6 51.2 38.8 53.2 39.2C50.6 41.4 47.6 44.2 46 46.8C49.8 45.4 54.8 42.6 57.4 39.4C59.2 37 57.8 33.8 53.8 32.4C48.6 30.6 42.8 29.8 38.2 28.6C39.8 26.6 41.2 24.4 41 23C39.2 23.6 37.2 25.2 35.4 26.4C31.8 24.4 28.6 21.8 25.4 20.4C26.2 17.6 28.4 13.4 29.6 9.5Z" />
         </svg>
       );
+
+    case 'buck-converter':
+      // Feedback — Omniverse silhouette with sweeping antennae, massive plug fists & two-prong tail
+      return (
+        <svg {...silhouette}>
+          <path
+            fillRule="evenodd"
+            d="M29.6 4.2C27.2 5 25.2 7.4 24.4 9.8L25 10.6L23.8 11.8C23.8 12.8 24.8 13.6 26.6 13.8L22.2 15.6C21.8 17.8 22.4 20.2 23.4 22.2L22.6 25.2L19 30.4L19.4 35.4L21 44L19.4 49.8L21.8 54.8L25.8 53.4L27.4 49.6L26 46.2L23.6 43.4L24.4 35.6L26.2 29.8L24.8 25.2L25.6 22.8L27.4 26.6L27.2 29.4L26.2 33.8L28.2 40.4L29.2 48.2L28.4 54.2L23.6 57.6L22 59.8L23.8 59.2L23.4 60.4L28.6 59.4L31 56.6L31.4 49.6L32.8 44.6L30.8 40L29.6 35.2C32.4 37.4 34.4 39.2 35.2 41.2L35.4 47.6L36.2 52.2L38.6 52.8L38.8 56.6L38.4 58.6L41.8 62L42.4 60L43.6 61.2L43.4 57.2L40.4 52.4L39 45L38.2 40.2L35.8 36.2L32.2 29.6L32.6 27.6L37.4 21.4L38.8 25.8L37.6 31.6L40.4 41.2L39.8 45.4L42.8 49.6L41.4 53.4L44.6 54.2L47.2 51.6L47.4 47.6L44.8 43L44.2 36L45.2 28.8L41.4 23.6L42 16.4L35.6 13.4L31.4 9.6C31 7.2 30.8 5.2 29.6 4.2ZM23.2 46.4L24.6 47.8L24 49.6L22.6 48.8L22.4 47Z"
+          />
+          <path d="M29.4 4.2C31.2 3 32.8 4.2 33.8 7.2L35.6 13.4L33.2 13.4L31.8 8.4C31.2 6.8 30.2 6.4 29.4 7.2Z" />
+          <path d="M32.4 5.4L36.8 1.8C42.6 4.4 47.6 10.6 49.8 18.8C49 23 46.8 26.2 44.4 28.8L43.2 26.2C45 23.8 46.6 21.2 47.2 18.4C45.2 11.4 41.2 7 36.6 5L33.6 7.4Z" />
+          <path d="M27.6 27.8L24.8 29.8L25.4 31.4L28 29.4Z" />
+          <path d="M20.2 31.6L18.8 32L18.6 31.5L13 33.4L13.3 34.1L10 35.1L10.3 36L13.5 35L13.7 35.6L10.5 36.6L10.8 37.5L14 36.5L14.3 37.2L19.8 35.2L19.5 34.4L20.4 34Z" />
+          <path d="M38.2 31.2L35.2 32.6L35.6 33.4L38.4 32L38.6 32.6L35.8 33.9L36.2 34.7L39 33.2Z" />
+          <path d="M32.2 30.8C36.6 35.4 42.4 37.4 48 38.8C52 40 54.4 44.6 54 49.4C53.6 51.8 52.6 53.6 51.4 54.8L51.8 55.2L47.8 59.2L47.2 58.6L44.8 61L44.1 60.3L46.5 57.9L46 57.4L43.6 59.8L42.9 59.1L45.3 56.7L44.7 56.1L48.7 52.1L49.2 52.6C50.6 51.4 51.6 49.6 51.6 47.4C51.6 44 49.8 41.4 46.8 40.6C41.2 39.2 35.6 37.4 31.4 33.4Z" />
+        </svg>
+      );
+
+    case 'battery-pack-boards':
+      // Buzzshock — Omniverse silhouette (battery terminal cap, angular head & chin, shoulder/wrist bolts, 2-claw pincers & spike legs)
+      return (
+        <svg {...silhouette}>
+          <path d="M25.4 5.8H38.6L40.4 9.6C43.8 9.8 47 10.4 49.6 11.2L49.2 15.6C48.4 19.6 47.2 22.8 46.2 25.2L48.6 29.2L45.2 31.2C47 32.2 48.6 33.6 49.8 35.4L48.8 37.6C49.8 40.6 50.2 43.2 49.8 45.2L50.8 46.2L49.8 48.4L48.8 48.4C48.4 50.2 47.6 51.8 46.4 52.8L46.4 49.4L44.6 51L44.8 47.2L44 41.6C42.2 45.8 40.4 50.4 38.6 54.4L36.2 59.4L36.4 52.8H29.6L25.6 59.2L25.4 51.4L23.4 41.6C21.2 43.6 19.8 46.2 19.6 49.2L19.4 51.6L17.4 49.8L17.2 54.2C15.4 52.6 14.4 50.4 14.2 48.4L12.6 48.2L12.4 45.4L14.2 44.6C13.8 41.8 14.6 38.8 16 36.6L15.4 34.4L18.2 32.4L20.8 31L19.4 29.6C16.6 24.4 14.6 18.4 14 10.6C17.2 10 20.4 9.6 23.6 9.6Z" />
+        </svg>
+      );
+
     case 'hud':
-      return (
-        <svg {...common}>
-          <path d="M5.5 22a11.5 11.5 0 1 1 21 0" />
-          <path d="M16 19l5.5-6.5" />
-          <circle cx="16" cy="19.5" r="2" fill="currentColor" />
-          <path d="M9 24.5h14" opacity="0.65" />
-        </svg>
-      );
     case 'imu-tracker':
     default:
       return (
-        <svg {...common}>
-          <circle cx="16" cy="16" r="11" opacity="0.85" />
-          <ellipse cx="16" cy="16" rx="11" ry="4.5" transform="rotate(-28 16 16)" />
-          <ellipse cx="16" cy="16" rx="11" ry="4.5" transform="rotate(28 16 16)" opacity="0.7" />
-          <circle cx="16" cy="16" r="2.2" fill="currentColor" />
+        <svg {...silhouette}>
+          <circle cx="32" cy="32" r="14" />
         </svg>
       );
   }
@@ -180,7 +108,11 @@ function makeWedgePath(rInner, rOuter, startDeg, endDeg) {
 export default function OmnitrixDial({ projects, onBootStateChange }) {
   const transformTo = useTransformNavigate();
   const count = projects.length;
-  const [stepCount, setStepCount] = useState(0);
+  const [stepCount, setStepCount] = useState(() => {
+    if (!bootState.lastProjectId) return 0;
+    const savedIndex = projects.findIndex((p) => p.id === bootState.lastProjectId);
+    return savedIndex >= 0 ? savedIndex : 0;
+  });
   const [paused, setPaused] = useState(false);
 
   const [bootPhase, setBootPhase] = useState(() => {
@@ -229,12 +161,13 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
         setBootPhase('locked');
-        // Quietly warm the lazy 3D chunk + first compact .hbin model mid-lock
+        // Quietly warm the lazy 3D chunk + initial compact .hbin model mid-lock
         tWarmFirst = setTimeout(() => {
           loadPcbHologram().catch(() => {});
-          if (projects[0]?.model?.src) {
+          const initialProject = projects[activeIndex] || projects[0];
+          if (initialProject?.model?.src) {
             loadStlCache()
-              .then(({ loadBoardGeometry }) => loadBoardGeometry(projects[0].model))
+              .then(({ loadBoardGeometry }) => loadBoardGeometry(initialProject.model))
               .catch(() => {});
           }
         }, 280);
@@ -264,12 +197,12 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
 
     const dwellMs =
       activeProject?.model?.motion === 'dual-sided'
-        ? 6200
+        ? 4200
         : activeProject?.model?.motion === 'turntable'
-        ? 5600
+        ? 3800
         : activeProject?.model
-        ? 5000
-        : 3600;
+        ? 3500
+        : 2800;
 
     const id = setTimeout(() => {
       setStepCount((s) => s + 1);
@@ -292,6 +225,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
 
   const openProject = useCallback(
     (project) => {
+      bootState.lastProjectId = project.id;
       finishBootImmediately();
       loadProjectDetail();
       if (project?.gallery?.[0]?.src) preloadImage(project.gallery[0].src);
@@ -466,7 +400,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                 viewBox="-160 -160 320 320"
                 onPointerEnter={() => setPaused(true)}
                 onPointerLeave={() => setPaused(false)}
-                className="w-full h-full pointer-events-none transition-all duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="w-full h-full pointer-events-none transition-all duration-[500ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   transform: isExpanded
                     ? `scale(1) rotate(${wheelRotation}deg)`
@@ -511,10 +445,10 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                       />
                       <g
                         transform={`translate(${iconPos.x.toFixed(2)}, ${iconPos.y.toFixed(2)}) rotate(${centerDeg - 90})`}
-                        className={`pointer-events-none ${isActive ? 'text-[#d9ffe0]' : 'text-[#52ff6a]/78'}`}
+                        className={`pointer-events-none ${isActive ? 'text-[#e2ffe7]' : 'text-[#52ff6a]/80'}`}
                       >
-                        <g transform="translate(-15, -15)">
-                          <ProjectHoloIcon id={project.id} size={30} />
+                        <g transform="translate(-20, -20)">
+                          <ProjectHoloIcon id={project.id} size={40} />
                         </g>
                       </g>
                     </g>
@@ -559,7 +493,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
           {activeProject.title}
         </h1>
 
-        <p className="mt-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
+        <p className="mt-2.5 font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
           Tap hologram to open
         </p>
       </div>
