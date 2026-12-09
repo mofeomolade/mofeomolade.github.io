@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { OmnitrixIcon } from './icons';
-import PcbHologram from './PcbHologram';
-import { loadBoardGeometry, preloadBoardModels } from './stlCache';
 import { bootState } from '../bootState';
 import { useTransformNavigate } from '../hooks';
 import { loadProjectDetail, preloadImage } from '../utils';
+
+// Lazy-load Three.js + PcbHologram so initial First Paint downloads zero WebGL bundle!
+const loadPcbHologram = () => import('./PcbHologram');
+const loadStlCache = () => import('./stlCache');
+const PcbHologram = lazy(loadPcbHologram);
 
 /**
  * Crisp minimalist green hardware hologram icons for each project.
@@ -190,11 +193,20 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
   const activeProject = projects[activeIndex];
   const stepDeg = 360 / count;
 
-  // Defer background STL preloading until AFTER the startup animation completes
-  // so synchronous STL/EdgesGeometry parsing never stalls or skips the opening sequence.
+  // Defer background model preloading until AFTER the startup animation completes
   useEffect(() => {
     if (bootPhase !== 'ready') return;
-    return preloadBoardModels(projects);
+    let cancel = () => {};
+    let active = true;
+    loadStlCache()
+      .then(({ preloadBoardModels }) => {
+        if (active) cancel = preloadBoardModels(projects);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      cancel();
+    };
   }, [bootPhase, projects]);
 
   // Startup choreography: wait two animation frames so initial ignition state paints cleanly,
@@ -217,12 +229,15 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
         setBootPhase('locked');
-        // Quietly warm only the first PCB mid-lock so it's ready right when the beam unfurls
+        // Quietly warm the lazy 3D chunk + first compact .hbin model mid-lock
         tWarmFirst = setTimeout(() => {
+          loadPcbHologram().catch(() => {});
           if (projects[0]?.model?.src) {
-            loadBoardGeometry(projects[0].model).catch(() => {});
+            loadStlCache()
+              .then(({ loadBoardGeometry }) => loadBoardGeometry(projects[0].model))
+              .catch(() => {});
           }
-        }, 420);
+        }, 280);
         tExpand = setTimeout(() => {
           bootState.done = true;
           setBootPhase('expanding');
@@ -348,59 +363,36 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
             />
           )}
 
-          {/* Softly diffused volumetric holographic light beam emerging from the Omnitrix core */}
-          <svg
+          {/* Pure GPU-composited volumetric holographic light beam (zero heavy SVG feGaussianBlur filters) */}
+          <div
             aria-hidden="true"
-            viewBox="0 0 320 260"
-            className={`pointer-events-none absolute bottom-[88px] sm:bottom-[104px] md:bottom-[114px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 overflow-visible transition-all duration-700 ease-out origin-bottom ${
-              isExpanded ? 'opacity-95 scale-y-100' : 'opacity-0 scale-y-0'
+            className={`pointer-events-none absolute bottom-[88px] sm:bottom-[104px] md:bottom-[114px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 transition-all duration-700 ease-out origin-bottom ${
+              isExpanded ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-0'
             }`}
+            style={{
+              WebkitMaskImage:
+                'radial-gradient(ellipse 68% 82% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 48%, rgba(0,0,0,0.18) 78%, transparent 100%)',
+              maskImage:
+                'radial-gradient(ellipse 68% 82% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 48%, rgba(0,0,0,0.18) 78%, transparent 100%)',
+            }}
           >
-            <defs>
-              <linearGradient id="holo-beam-outer" x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0%" stopColor="#52ff6a" stopOpacity="0.32" />
-                <stop offset="32%" stopColor="#4ade80" stopOpacity="0.16" />
-                <stop offset="68%" stopColor="#4ade80" stopOpacity="0.05" />
-                <stop offset="100%" stopColor="#4ade80" stopOpacity="0" />
-              </linearGradient>
-              <linearGradient id="holo-beam-core" x1="0" y1="1" x2="0" y2="0">
-                <stop offset="0%" stopColor="#b6ffbe" stopOpacity="0.46" />
-                <stop offset="28%" stopColor="#52ff6a" stopOpacity="0.18" />
-                <stop offset="65%" stopColor="#4ade80" stopOpacity="0.04" />
-                <stop offset="100%" stopColor="#4ade80" stopOpacity="0" />
-              </linearGradient>
-              <radialGradient id="holo-beam-vignette" cx="50%" cy="88%" r="72%">
-                <stop offset="0%" stopColor="white" stopOpacity="1" />
-                <stop offset="55%" stopColor="white" stopOpacity="0.72" />
-                <stop offset="85%" stopColor="white" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="white" stopOpacity="0" />
-              </radialGradient>
-              <mask id="holo-beam-mask">
-                <rect width="320" height="260" fill="url(#holo-beam-vignette)" />
-              </mask>
-              <filter id="holo-blur-wide" x="-30%" y="-25%" width="160%" height="150%">
-                <feGaussianBlur stdDeviation="18" />
-              </filter>
-              <filter id="holo-blur-core" x="-25%" y="-20%" width="150%" height="140%">
-                <feGaussianBlur stdDeviation="8" />
-              </filter>
-            </defs>
-
-            <g mask="url(#holo-beam-mask)">
-              {/* Wide atmospheric light scatter */}
-              <path
-                d="M 122 252 L 198 252 L 296 18 L 24 18 Z"
-                fill="url(#holo-beam-outer)"
-                filter="url(#holo-blur-wide)"
-              />
-              {/* Brighter inner projector core */}
-              <path
-                d="M 136 254 L 184 254 L 242 36 L 78 36 Z"
-                fill="url(#holo-beam-core)"
-                filter="url(#holo-blur-core)"
-              />
-            </g>
-          </svg>
+            {/* Wide atmospheric conic scatter */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'conic-gradient(from 180deg at 50% 100%, transparent 132deg, rgba(74,222,128,0.12) 154deg, rgba(82,255,106,0.28) 180deg, rgba(74,222,128,0.12) 206deg, transparent 228deg)',
+              }}
+            />
+            {/* Concentrated bright projector core at the Omnitrix lens */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'conic-gradient(from 180deg at 50% 100%, transparent 154deg, rgba(134,255,150,0.18) 168deg, rgba(182,255,190,0.34) 180deg, rgba(134,255,150,0.18) 192deg, transparent 206deg)',
+              }}
+            />
+          </div>
 
           {/* Stationary hit-box button for floating hologram (real 3D PCB STL or icon fallback) */}
           <button
@@ -427,7 +419,9 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
               }`}
             >
               {isExpanded && (
-                <PcbHologram model={activeProject.model} variant="hologram" />
+                <Suspense fallback={null}>
+                  <PcbHologram model={activeProject.model} />
+                </Suspense>
               )}
             </div>
 
@@ -530,6 +524,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
 
               {/* Central Omnitrix Core Dial */}
               <div
+                data-omnitrix-core="true"
                 className="pointer-events-none absolute flex items-center justify-center rounded-full bg-[#05090d] border border-[#52ff6a]/50 shadow-[0_0_38px_rgba(82,255,106,0.34)] transition-all duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   width: '104px',
@@ -565,7 +560,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
         </h1>
 
         <p className="mt-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
-          Click hologram to open project
+          Click hologram to open
         </p>
       </div>
     </div>

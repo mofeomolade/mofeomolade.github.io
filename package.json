@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "optimize-models": "node scripts/optimize-models.mjs",
     "build": "vite build && node -e \"require('node:fs').copyFileSync('dist/index.html','dist/404.html')\"",
     "deploy": "npm run build && gh-pages -d dist",
     "lint": "eslint .",

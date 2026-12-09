@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 
 const SITE = 'Mofe Omolade';
 
-export function useDocumentTitle(title) {
+export function useDocumentTitle() {
   useEffect(() => {
-    document.title = title ? `${title} | ${SITE}` : SITE;
-  }, [title]);
+    document.title = SITE;
+  }, []);
 }
 
 export const TransitionContext = createContext(null);

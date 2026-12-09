@@ -74,10 +74,8 @@ export const projects = [
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
     model: {
-      src: '/lipo_buck_model.stl',
-      trimBottomZ: -1.68,
+      src: '/models/buck-converter.hbin',
       motion: 'top-showcase',
-      scale: 0.82,
       offsetY: 0.14,
     },
     decisions: [
@@ -140,11 +138,8 @@ export const projects = [
     desc: 'BMS daughterboards and thermistor temperature sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
     tech: ['Altium', 'LTspice', 'ADBMS',],
     model: {
-      src: '/module_board_model.stl',
-      trimBottomZ: -1.68,
-      rotateZ: Math.PI / 2,
+      src: '/models/battery-pack-boards.hbin',
       motion: 'top-showcase',
-      scale: 1.15,
     },
     decisions: [
       {
@@ -193,9 +188,8 @@ export const projects = [
     desc: 'Custom 4-channel motor controller PCB with 150W continuous power and CAN communication.',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     model: {
-      src: '/motor_controller_model.stl',
+      src: '/models/motor-controller.hbin',
       motion: 'dual-sided',
-      scale: 0.68,
       offsetY: 0.18,
     },
     decisions: [
@@ -245,27 +239,9 @@ export const projects = [
     desc: 'Self-balancing robot on an ESP32-C3 with a from-scratch IMU driver and PID control.',
     tech: ['ESP32', 'C/C++', 'I2C'],
     model: {
-      src: '/pid_robot_model.STL',
-      rotateX: Math.PI,
-      rotateY: -Math.PI / 2,
+      src: '/models/pid-robot.hbin',
       motion: 'turntable',
-      scale: 0.72,
       offsetY: 0.14,
-      excludeBoxes: [
-        { minX: 62, maxX: 98, minY: 100.15, maxY: 120, minZ: 42, maxZ: 148 },
-      ],
-      fillHorizontalPlates: {
-        minX: 5.69,
-        maxX: 85.69,
-        minZ: 30.34,
-        maxZ: 160.34,
-        radius: 7.0,
-        bands: [
-          [0.0855, 4.0855],
-          [48.0855, 52.0855],
-          [96.0855, 100.0855],
-        ],
-      },
     },
     decisions: [
       {

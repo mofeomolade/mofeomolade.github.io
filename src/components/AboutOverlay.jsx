@@ -35,9 +35,9 @@ export default function AboutOverlay({ onClose }) {
       aria-modal="true"
       aria-label="About Me"
     >
-      {/* Heavy dark frosted backdrop that strongly blocks & blurs content behind */}
+      {/* High-contrast dark backdrop with lightweight blur (much easier on integrated/mobile GPUs) */}
       <div
-        className="fixed inset-0 bg-[#020407]/92 backdrop-blur-3xl cursor-pointer"
+        className="fixed inset-0 bg-[#020407]/94 backdrop-blur-md cursor-pointer"
         onClick={onClose}
       />
 
