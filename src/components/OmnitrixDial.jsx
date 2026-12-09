@@ -539,7 +539,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                 }}
               >
                 <OmnitrixIcon
-                  size={86}
+                  size={88}
                   active
                   className="text-[#52ff6a] drop-shadow-[0_0_12px_rgba(82,255,106,0.7)]"
                 />
@@ -560,7 +560,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
         </h1>
 
         <p className="mt-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
-          Click hologram to open
+          Tap hologram to open
         </p>
       </div>
     </div>

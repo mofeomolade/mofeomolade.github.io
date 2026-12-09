@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 const Svg = ({ size = 24, fill = 'none', children, ...props }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -18,54 +20,103 @@ const Svg = ({ size = 24, fill = 'none', children, ...props }) => (
 
 /**
  * Minimalist geometric Omnitrix hourglass emblem.
- * Uses crisp vector geometry so it reads cleanly at 14px–48px without looking cartoonish.
+ * - `base`: clean circular emblem matching the browser favicon (no outer dial ticks/lines)
+ * - default: full Omnitrix dial with outer bezel and cardinal ticks for the hologram core & transition
  */
-export const OmnitrixIcon = ({ size = 20, className = '', active = false, ...props }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={size}
-    height={size}
-    viewBox="0 0 32 32"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-    {...props}
-  >
-    {/* Outer dial bezel */}
-    <circle
-      cx="16"
-      cy="16"
-      r="14.25"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeOpacity={active ? '0.85' : '0.45'}
-    />
-    {/* Subtle cardinal bezel ticks */}
-    <path
-      d="M16 1.75V4M16 28V30.25M1.75 16H4M28 16H30.25"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeOpacity={active ? '0.7' : '0.3'}
-      strokeLinecap="round"
-    />
-    {/* Inner core ring */}
-    <circle
-      cx="16"
-      cy="16"
-      r="10.4"
-      fill="#060A0E"
-      stroke="currentColor"
-      strokeWidth="0.9"
-      strokeOpacity={active ? '0.55' : '0.28'}
-    />
-    {/* Iconic hourglass silhouette */}
-    <path
-      d="M9.6 7.8H22.4L16 16L22.4 24.2H9.6L16 16L9.6 7.8Z"
-      fill="currentColor"
-      fillOpacity={active ? '0.96' : '0.85'}
-    />
-  </svg>
-);
+export const OmnitrixIcon = ({
+  size = 20,
+  className = '',
+  active = false,
+  base = false,
+  ...props
+}) => {
+  const clipId = useId();
+  const coreRadius = base ? 11.2 : 10.4;
+
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <circle cx="16" cy="16" r={coreRadius} />
+        </clipPath>
+      </defs>
+
+      {base ? (
+        <>
+          <circle
+            cx="16"
+            cy="16"
+            r="14.5"
+            fill="#05080B"
+            stroke="currentColor"
+            strokeOpacity="0.45"
+            strokeWidth="1.25"
+          />
+          <circle cx="16" cy="16" r={coreRadius} fill="#070C10" />
+          <polygon
+            points="-0.25,2 32.25,2 17.35,16 32.25,30 -0.25,30 14.65,16"
+            fill="currentColor"
+            clipPath={`url(#${clipId})`}
+          />
+          <circle
+            cx="16"
+            cy="16"
+            r={coreRadius}
+            stroke="currentColor"
+            strokeOpacity="0.38"
+            strokeWidth="0.85"
+          />
+        </>
+      ) : (
+        <>
+          {/* Outer dial bezel */}
+          <circle
+            cx="16"
+            cy="16"
+            r="14.25"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeOpacity={active ? '0.85' : '0.45'}
+          />
+          {/* Subtle cardinal bezel ticks */}
+          <path
+            d="M16 1.75V4M16 28V30.25M1.75 16H4M28 16H30.25"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeOpacity={active ? '0.7' : '0.3'}
+            strokeLinecap="round"
+          />
+          {/* Inner core */}
+          <circle cx="16" cy="16" r={coreRadius} fill="#05080B" />
+          {/* Exact symmetric hourglass clipped cleanly to the inner circle */}
+          <polygon
+            points="-0.25,2 32.25,2 17.25,16 32.25,30 -0.25,30 14.75,16"
+            fill="currentColor"
+            clipPath={`url(#${clipId})`}
+          />
+          <circle
+            cx="16"
+            cy="16"
+            r={coreRadius}
+            stroke="currentColor"
+            strokeWidth="0.9"
+            strokeOpacity={active ? '0.6' : '0.32'}
+          />
+        </>
+      )}
+    </svg>
+  );
+};
 
 export const GithubIcon = (p) => (
   <Svg fill="currentColor" {...p}>

@@ -212,7 +212,7 @@ export function TransitionProvider({ children }) {
         };
   };
 
-  const veilOpacity = stage === 'closing' ? 'opacity-[0.94]' : 'opacity-0';
+  const veilOpacity = stage === 'closing' ? 'opacity-100' : 'opacity-0';
   const ringVisible = stage === 'closing';
 
   return (
@@ -245,7 +245,7 @@ export function TransitionProvider({ children }) {
               {/* Matches exact 104px core dial footprint of the Omnitrix hologram */}
               <div className="flex items-center justify-center w-[104px] h-[104px] rounded-full bg-[#05090d] border border-[#52ff6a]/55 shadow-[0_0_40px_rgba(82,255,106,0.38)]">
                 <OmnitrixIcon
-                  size={86}
+                  size={88}
                   active
                   className="text-[#52ff6a] drop-shadow-[0_0_14px_rgba(82,255,106,0.75)]"
                 />

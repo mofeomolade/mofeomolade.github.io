@@ -7,7 +7,7 @@ export default function NotFound() {
 
   return (
     <div className="fade-up py-20 flex flex-col items-start">
-      <OmnitrixIcon size={32} active className="text-[#4ade80] omni-glow mb-5" />
+      <OmnitrixIcon size={32} base active className="text-[#4ade80] omni-glow mb-5" />
       <p className="font-mono text-[#4ade80] text-xs tracking-[0.25em] uppercase mb-3">
         Sector 404
       </p>

@@ -66,7 +66,7 @@ function AppShell() {
         <div className={`${wrap} h-16 flex items-center justify-between gap-4`}>
           {isHome ? (
             <div className="inline-flex items-center gap-2.5 text-white select-none">
-              <OmnitrixIcon size={20} className="text-[#4ade80] omni-glow" />
+              <OmnitrixIcon size={20} base className="text-[#4ade80] omni-glow" />
               <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">
                 Mofe Omolade
               </span>
@@ -79,6 +79,7 @@ function AppShell() {
             >
               <OmnitrixIcon
                 size={20}
+                base
                 className="text-[#4ade80] transition-transform duration-500 group-hover:rotate-90 omni-glow"
               />
               <span className="font-display text-sm sm:text-[15px] font-medium tracking-tight">

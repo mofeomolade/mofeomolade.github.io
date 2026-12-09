@@ -45,7 +45,7 @@ export default function AboutOverlay({ onClose }) {
         {/* Top bar */}
         <div className="flex items-center justify-between gap-4 pb-5 mb-6 border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5">
-            <OmnitrixIcon size={20} active className="text-[#4ade80] omni-glow" />
+            <OmnitrixIcon size={20} base active className="text-[#4ade80] omni-glow" />
             <h2 className="font-mono text-xs tracking-[0.22em] uppercase text-neutral-200">
               About Me
             </h2>
