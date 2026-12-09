@@ -115,7 +115,7 @@ export default function ProjectDetail() {
           onClick={() => transformTo('/', 'return')}
           className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-400 hover:text-[#4ade80] transition-colors mb-5 bg-transparent border-none p-0 cursor-pointer"
         >
-          <ArrowLeftIcon size={14} /> Back to home
+          <ArrowLeftIcon size={14} /> Return home
         </button>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -227,6 +227,15 @@ export default function ProjectDetail() {
           </ul>
         </section>
       )}
+      <div className="pt-2 flex justify-start">
+        <button
+          type="button"
+          onClick={() => transformTo('/', 'return')}
+          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-400 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+        >
+          <ArrowLeftIcon size={14} /> Return home
+        </button>
+      </div>
     </article>
   );
 }

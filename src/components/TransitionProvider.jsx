@@ -139,7 +139,7 @@ export function TransitionProvider({ children }) {
           hasCoreTarget: false,
         });
         busyRef.current = false;
-      }, 880);
+      }, 940);
 
       timersRef.current = [tSwap, tOpen, tDone];
     },
@@ -153,19 +153,19 @@ export function TransitionProvider({ children }) {
       if (stage === 'init') {
         return hasCoreTarget
           ? {
-              transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1)`,
+              transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1) rotate(0deg)`,
               opacity: 1,
               transition: 'none',
             }
           : {
-              transform: 'translate3d(0, 0, 0) scale(0.7) rotate(-20deg)',
+              transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(0.7) rotate(-20deg)',
               opacity: 0,
               transition: 'none',
             };
       }
       if (stage === 'closing') {
         return {
-          transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.06)',
+          transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.06) rotate(0deg)',
           opacity: 1,
           transition:
             'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out',
@@ -173,17 +173,17 @@ export function TransitionProvider({ children }) {
       }
       // opening -> reveal project page
       return {
-        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.36)',
+        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.36) rotate(0deg)',
         opacity: 0,
         transition:
           'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out',
       };
     }
 
-    // mode === 'return'
+    // mode === 'return' (identical transform function list across all stages for smooth GPU interpolation)
     if (stage === 'init') {
       return {
-        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.32) rotate(-18deg)',
+        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.28) rotate(-18deg)',
         opacity: 0,
         transition: 'none',
       };
@@ -196,19 +196,19 @@ export function TransitionProvider({ children }) {
           'transform 330ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
       };
     }
-    // opening -> glide cleanly down & tilt directly into the hologram's Omnitrix core
+    // opening -> glide cleanly down & tilt directly into the hologram's Omnitrix core, fading out before unmount
     return hasCoreTarget
       ? {
-          transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1)`,
+          transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1) rotate(0deg)`,
           opacity: 0,
           transition:
-            'transform 440ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-in 260ms',
+            'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out 180ms',
         }
       : {
-          transform: 'translate3d(0, 0, 0) scale(0.65)',
+          transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(0.65) rotate(0deg)',
           opacity: 0,
           transition:
-            'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out',
+            'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out',
         };
   };
 
