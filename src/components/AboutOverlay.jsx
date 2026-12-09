@@ -140,6 +140,13 @@ export default function AboutOverlay({ onClose }) {
           </button>
           <button
             type="button"
+            onClick={() => openExternal('https://x.com/mofeomolade')}
+            className={linkPill}
+          >
+            X <ArrowUpRightIcon size={12} className="opacity-65 group-hover:opacity-100" />
+          </button>
+          <button
+            type="button"
             onClick={() => openExternal(asset('resume.pdf'))}
             className={linkPill}
           >
