@@ -192,8 +192,8 @@ export const projects = [
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     model: {
       src: '/models/motor-controller.hbin',
-      motion: 'dual-sided',
-      offsetY: 0.18,
+      motion: 'top-showcase',
+      offsetY: 0.14,
     },
     decisions: [
       {
@@ -222,7 +222,7 @@ export const projects = [
     ],
     links: [
       //['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
-      ['Hardware Testing Video', 'https://drive.google.com/file/d/1u668nQbwF0ZwOWNwbAeJjb9NH0hfOCJF/view?usp=sharing'],
+      ['Hardware Testing Video', 'https://drive.google.com/file/d/1P2MT8msSyC1g94-nGxZtcIHLkslU5Jjq/view?usp=sharing'],
       //['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
     ],
     gallery: [

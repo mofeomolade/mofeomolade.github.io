@@ -3,6 +3,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { buildMotorControllerHologram } from './motor-controller-hologram.mjs';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'public', 'models');
@@ -30,11 +31,11 @@ const MODELS = [
   },
   {
     id: 'motor-controller',
-    src: 'public/motor_controller_model.stl',
-    scale: 0.68,
+    procedural: buildMotorControllerHologram,
+    scale: 0.80,
     weldCell: 0.004,
     normalBuckets: 2,
-    minEdgeLen: 0.016,
+    minEdgeLen: 0.015,
   },
   {
     id: 'pid-robot',
@@ -488,12 +489,21 @@ let totalBefore = 0;
 let totalAfter = 0;
 
 for (const cfg of MODELS) {
-  const srcPath = path.join(ROOT, cfg.src);
-  const buf = fs.readFileSync(srcPath);
-  totalBefore += buf.length;
-  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  let geo;
+  let srcBytes = 0;
 
-  let geo = loader.parse(ab);
+  if (cfg.procedural) {
+    geo = cfg.procedural();
+    srcBytes = geo.getAttribute('position').array.byteLength;
+    totalBefore += srcBytes;
+  } else {
+    const srcPath = path.join(ROOT, cfg.src);
+    const buf = fs.readFileSync(srcPath);
+    srcBytes = buf.length;
+    totalBefore += srcBytes;
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    geo = loader.parse(ab);
+  }
   let plateEdgeSource = null;
 
   if (cfg.excludeBoxes?.length) geo = filterExcludedBoxes(geo, cfg.excludeBoxes);
@@ -503,7 +513,7 @@ for (const cfg of MODELS) {
     const res = replaceHorizontalPlates(geo, cfg.fillHorizontalPlates);
     geo = res.geometry;
     plateEdgeSource = res.plateEdgeSource;
-  } else {
+  } else if (!geo.getAttribute('color')) {
     applyPcbComponentShading(geo);
   }
 
@@ -560,9 +570,9 @@ for (const cfg of MODELS) {
   fs.writeFileSync(outPath, gz);
   totalAfter += gz.length;
 
-  const pct = (100 - (gz.length / buf.length) * 100).toFixed(1);
+  const pct = (100 - (gz.length / srcBytes) * 100).toFixed(1);
   console.log(
-    `${cfg.id.padEnd(20)} | ${(buf.length / 1024).toFixed(0).padStart(6)} KB -> ${(gz.length / 1024).toFixed(1).padStart(6)} KB (-${pct}%) | verts=${welded.positions.length / 3} tris=${welded.indices.length / 3} edgeSegs=${edgeArr.length / 6}`
+    `${cfg.id.padEnd(20)} | ${(srcBytes / 1024).toFixed(0).padStart(6)} KB -> ${(gz.length / 1024).toFixed(1).padStart(6)} KB (-${pct}%) | verts=${welded.positions.length / 3} tris=${welded.indices.length / 3} edgeSegs=${edgeArr.length / 6}`
   );
 
   geo.dispose();
