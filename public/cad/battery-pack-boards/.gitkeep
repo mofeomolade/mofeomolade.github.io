@@ -1,0 +1,1 @@
+Drop your Battery Management System native Altium (.SchDoc, .PcbDoc) and colored 3D (.step / .stp) files into this folder, then run `npm run build-cad`.

@@ -15,8 +15,7 @@ export const btnGhost =
   'inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/12 bg-white/[0.02] text-neutral-300 text-xs font-mono tracking-wider hover:border-[#4ade80]/45 hover:text-[#86efac] transition-colors';
 
 export const SectionLabel = ({ children, className = '' }) => (
-  <h3 className={`text-neutral-400 text-[11px] font-mono font-medium tracking-[0.2em] flex items-center gap-2.5 uppercase ${className}`}>
-    <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] shadow-[0_0_8px_rgba(74,222,128,0.75)]" aria-hidden="true" />
+  <h3 className={`text-neutral-400 text-[11px] font-mono font-medium tracking-[0.2em] flex items-center uppercase ${className}`}>
     {children}
   </h3>
 );

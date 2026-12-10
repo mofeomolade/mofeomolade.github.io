@@ -4,12 +4,13 @@ import { SmoothImage } from './ui';
 import { assetUrl, preloadImage } from '../utils';
 
 /*
- * Project-page gallery: one cover photo that fills whatever box it is given, plus a small
- * "+N" chip in the corner that opens the viewer on the next photo.
+ * Project-page gallery: full-bleed cover photo fitted to the universal showcase
+ * area, with a bottom-left caption and a "+N" preview thumbnail in the bottom-right
+ * corner that opens the fullscreen lightbox.
  */
 export default function ProjectGallery({ items }) {
   const [open, setOpen] = useState(null);
-  if (!items.length) return null;
+  if (!items || !items.length) return null;
 
   const cover = items[0];
   const extra = items.length - 1;
@@ -20,7 +21,7 @@ export default function ProjectGallery({ items }) {
 
   return (
     <div
-      className="relative w-full aspect-[16/10] lg:aspect-auto lg:absolute lg:inset-0"
+      className="relative w-full h-[24rem] sm:h-[31rem] md:h-[35rem]"
       role="group"
       aria-label="Project photos"
     >
@@ -31,8 +32,8 @@ export default function ProjectGallery({ items }) {
         onFocus={prefetchNext}
         aria-haspopup="dialog"
         aria-label={`Open photo: ${cover.caption || cover.alt}`}
-        className={`group absolute inset-0 overflow-hidden rounded-2xl border border-white/[0.08] hover:border-[#4ade80]/40 transition-colors cursor-pointer p-0 ${
-          cover.type === 'light' ? 'bg-neutral-200' : 'bg-[#080c11]'
+        className={`group absolute inset-0 overflow-hidden rounded-xl border border-white/[0.09] hover:border-[#4ade80]/40 transition-colors cursor-pointer p-0 ${
+          cover.type === 'light' ? 'bg-neutral-200' : 'bg-[#06090e]'
         }`}
       >
         <SmoothImage

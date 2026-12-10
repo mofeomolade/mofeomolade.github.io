@@ -1,94 +1,25 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, lazy, Suspense, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { bootState } from '../bootState';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowUpRightIcon,
-  FileTextIcon,
-  GithubIcon,
-  PlayIcon,
-} from '../components/icons';
+import { ArrowLeftIcon, ArrowUpRightIcon } from '../components/icons';
 import ProjectGallery from '../components/ProjectGallery';
-import { BulletPoint, SectionLabel, Tag, cardClass } from '../components/ui';
 import { getProject } from '../data/content';
 import NotFound from './NotFound';
 import { useDocumentTitle, useTransformNavigate } from '../hooks';
 
-const kindOf = (label, url) => {
-  if (/video/i.test(label)) return { Icon: PlayIcon, name: 'Video', rank: 0 };
-  if (/github\.com/i.test(url)) return { Icon: GithubIcon, name: 'Code', rank: 2 };
-  return { Icon: FileTextIcon, name: 'Document', rank: 1 };
+const PcbCadViewer = lazy(() => import('../components/cad/PcbCadViewer'));
+
+const linkRank = (label, url) => {
+  if (/video/i.test(label)) return 0;
+  if (/github\.com/i.test(url)) return 2;
+  return 1;
 };
 
-function ResourceRow({ label, url, icon: CustomIcon, category }) {
-  const inferred = kindOf(label, url);
-  const Icon = CustomIcon || inferred.Icon;
-  const tag = category || inferred.name;
-
+function SectionHeading({ children }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group flex items-center gap-3.5 px-3.5 py-3 rounded-xl border border-white/[0.08] bg-white/[0.02] hover:border-[#4ade80]/45 hover:bg-[#4ade80]/[0.06] transition-colors"
-    >
-      <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-[#4ade80]/10 text-[#4ade80] shrink-0">
-        <Icon size={17} />
-      </span>
-      <span className="flex-1 min-w-0">
-        <span className="block text-[10px] font-mono tracking-[0.18em] text-neutral-500 group-hover:text-[#4ade80]/90 uppercase transition-colors">
-          {tag}
-        </span>
-        <span className="block text-sm text-neutral-100 font-medium group-hover:text-white transition-colors truncate">
-          {label}
-        </span>
-      </span>
-      <ArrowUpRightIcon
-        size={15}
-        className="text-neutral-500 group-hover:text-[#4ade80] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
-      />
-    </a>
-  );
-}
-
-function Decision({ item, n }) {
-  const tradeoffText = item.tradeoff || item.tradeoffs;
-  const more = [
-    ['Why', item.why],
-    ['Tradeoff', tradeoffText],
-  ].filter(([, v]) => v);
-
-  return (
-    <li className="py-5 first:pt-0 last:pb-0">
-      <details className="group">
-        <summary className="flex items-start gap-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <span className="font-mono text-xs text-[#4ade80]/80 tracking-widest pt-1">
-            {String(n + 1).padStart(2, '0')}
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-white font-medium text-base md:text-[17px] group-hover:text-[#86efac] transition-colors">
-              {item.title}
-            </span>
-            <span className="block text-neutral-400 text-sm mt-1">{item.chose}</span>
-          </span>
-          <ArrowRightIcon
-            size={15}
-            className="mt-1.5 shrink-0 text-neutral-600 group-hover:text-[#4ade80] group-open:rotate-90 transition-transform"
-          />
-        </summary>
-        <dl className="grid grid-cols-1 sm:grid-cols-[5.5rem_1fr] gap-x-4 gap-y-2.5 text-sm md:text-[15px] mt-4 pl-8">
-          {more.map(([label, text]) => (
-            <Fragment key={label}>
-              <dt className="font-mono text-[11px] tracking-[0.18em] uppercase text-neutral-500 pt-0.5">
-                {label}
-              </dt>
-              <dd className="text-neutral-300 leading-relaxed">{text}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      </details>
-    </li>
+    <h2 className="font-mono text-xs font-medium tracking-[0.2em] uppercase text-[#4ade80]/90 pb-3 mb-6 border-b border-white/[0.08]">
+      {children}
+    </h2>
   );
 }
 
@@ -108,143 +39,194 @@ export default function ProjectDetail() {
 
   if (!project) return <NotFound />;
 
-  const hasGallery = project.gallery.length > 0;
+  const hasCad = Boolean(project.cad);
+  const hasGallery = !hasCad && project.gallery.length > 0;
   const hasDecisions = project.decisions?.length > 0;
-  const hasLinks = project.links?.length > 0 || Boolean(project.repo);
   const improvements = project.improvements || [];
-  const links = [...(project.links || [])].sort(
-    ([al, au], [bl, bu]) => kindOf(al, au).rank - kindOf(bl, bu).rank
-  );
+
+  const resources = [
+    ...[...(project.links || [])]
+      .sort(([al, au], [bl, bu]) => linkRank(al, au) - linkRank(bl, bu))
+      .map(([label, url]) => ({ label, url })),
+    ...(project.repo ? [{ label: 'GitHub', url: project.repo }] : []),
+  ];
 
   return (
-    <article className="fade-up flex flex-col gap-6 max-w-6xl w-full mx-auto">
-      <header className="pb-1">
+    <article className="fade-up max-w-5xl w-full mx-auto pb-8">
+      {/* Top editorial header */}
+      <header className="mb-8 md:mb-10">
         <button
           type="button"
           onClick={() => transformTo('/', 'return')}
-          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-400 hover:text-[#4ade80] transition-colors mb-5 bg-transparent border-none p-0 cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] transition-colors mb-6 bg-transparent border-none p-0 cursor-pointer"
         >
-          <ArrowLeftIcon size={14} /> Return home
+          <ArrowLeftIcon size={13} /> Return home
         </button>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl md:text-5xl font-semibold text-white tracking-tight leading-tight">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-semibold text-white tracking-tight leading-[1.1]">
             {project.title}
           </h1>
           {project.status && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-widest uppercase text-[#86efac] bg-[#4ade80]/10 border border-[#4ade80]/25 rounded-full px-2.5 py-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] pulse-soft" aria-hidden="true" />
+            <span className="font-mono text-[11px] tracking-[0.18em] uppercase text-[#4ade80]/90">
               {project.status}
             </span>
           )}
         </div>
-      </header>
 
-      {/* Top row: project gallery on left, cleanly aligned sidebar cards on right */}
-      <div className="grid lg:grid-cols-5 gap-6">
-        {hasGallery && (
-          <div className="lg:col-span-3 relative lg:min-h-[27rem]">
-            <ProjectGallery key={project.id} items={project.gallery} />
+        <p className="mt-4 text-neutral-400 text-base md:text-[17px] leading-relaxed max-w-3xl">
+          {project.desc}
+        </p>
+
+        {/* Clean single-line metadata bar */}
+        <div className="mt-7 py-3.5 border-y border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-mono text-xs">
+            <span className="uppercase tracking-[0.16em] text-neutral-500">Tools</span>
+            <span className="text-neutral-300 tracking-wide">
+              {project.tech.map((t, i) => (
+                <Fragment key={t}>
+                  {i > 0 && <span className="text-neutral-600 mx-2" aria-hidden="true">·</span>}
+                  {t}
+                </Fragment>
+              ))}
+            </span>
           </div>
-        )}
 
-        <aside
-          aria-label="Project overview and resources"
-          className={
-            hasGallery
-              ? 'lg:col-span-2 flex flex-col gap-4'
-              : 'lg:col-span-5 grid md:grid-cols-2 gap-4'
-          }
-        >
-          <section className={`${cardClass} flex-1 ${hasGallery ? '' : 'md:col-span-2'}`}>
-            <SectionLabel className="mb-3.5">Overview</SectionLabel>
-            <p className="text-neutral-300 text-sm md:text-[15px] leading-relaxed">{project.desc}</p>
-          </section>
-
-          {hasLinks && (
-            <section className={cardClass}>
-              <SectionLabel className="mb-3.5">Videos &amp; Links</SectionLabel>
-              <div className="flex flex-col gap-2.5">
-                {links.map(([label, url]) => (
-                  <ResourceRow key={url} label={label} url={url} />
-                ))}
-                {project.repo && (
-                  <ResourceRow
-                    label="View on GitHub"
-                    url={project.repo}
-                    icon={GithubIcon}
-                    category="Code"
+          {resources.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+              {resources.map(({ label, url }) => (
+                <a
+                  key={url}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1.5 font-mono text-xs tracking-wide text-neutral-200 hover:text-[#4ade80] transition-colors"
+                >
+                  <span>{label}</span>
+                  <ArrowUpRightIcon
+                    size={13}
+                    className="text-neutral-500 group-hover:text-[#4ade80] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
                   />
-                )}
-              </div>
-            </section>
-          )}
-
-          <section className={`${cardClass} ${!hasGallery && !hasLinks ? 'md:col-span-2' : ''}`}>
-            <SectionLabel className="mb-3.5">Tools</SectionLabel>
-            <div className="flex flex-wrap gap-2">
-              {project.tech.map((t) => (
-                <Tag key={t}>{t}</Tag>
+                </a>
               ))}
             </div>
-          </section>
-        </aside>
-      </div>
+          )}
+        </div>
+      </header>
 
-      {hasDecisions && (
-        <section className={cardClass}>
-          <SectionLabel className="mb-5">Key Design Choices</SectionLabel>
+      {/* Unified Showcase Stage — Interactive PCB Viewer and Photo Gallery are 100% interchangeable */}
+      {(hasCad || hasGallery) && (
+        <div className="mb-14 md:mb-16">
+          {hasCad ? (
+            <Suspense
+              fallback={
+                <section className="rounded-xl border border-white/[0.09] bg-[#06090e] h-[24rem] sm:h-[31rem] md:h-[35rem] flex items-center justify-center">
+                  <span className="font-mono text-xs tracking-[0.18em] uppercase text-neutral-500">
+                    Loading interactive PCB viewer…
+                  </span>
+                </section>
+              }
+            >
+              <PcbCadViewer key={project.id} projectId={project.id} title={project.title} />
+            </Suspense>
+          ) : (
+            <ProjectGallery key={project.id} items={project.gallery} title={project.title} />
+          )}
+        </div>
+      )}
+
+      {/* Editorial engineering breakdown — calm hierarchy, zero popping accordions */}
+      <div className="space-y-16">
+        {hasDecisions && (
+          <section>
+            <SectionHeading>Design Choices</SectionHeading>
+            <ul className="divide-y divide-white/[0.06]">
+              {project.decisions.map((item) => {
+                const tradeoffText = item.tradeoff || item.tradeoffs;
+                const body = [item.why, tradeoffText]
+                  .map((s) => s?.trim())
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <li
+                    key={item.title}
+                    className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+                  >
+                    <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
+                      {item.title}
+                    </h3>
+
+                    {body && (
+                      <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
+                        {body}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <section>
+          <SectionHeading>Technical Highlights</SectionHeading>
           <ul className="divide-y divide-white/[0.06]">
-            {project.decisions.map((item, i) => (
-              <Decision key={item.title} item={item} n={i} />
+            {project.highlights.map(([label, text]) => (
+              <li
+                key={label}
+                className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+              >
+                <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
+                  {label}
+                </h3>
+                <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
+                  {text}
+                </p>
+              </li>
             ))}
           </ul>
         </section>
-      )}
 
-      <section className={cardClass}>
-        <SectionLabel className="mb-5">Technical Highlights</SectionLabel>
-        <ul className="space-y-5 text-neutral-300 text-sm md:text-[15px]">
-          {project.highlights.map(([label, text]) => (
-            <li key={label} className="flex items-start gap-3.5">
-              <BulletPoint />
-              <span className="leading-relaxed">
-                <strong className="text-white block mb-1 font-medium">{label}</strong>
-                {text}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        {improvements.length > 0 && (
+          <section>
+            <SectionHeading>Future Improvements</SectionHeading>
+            <ul className="divide-y divide-white/[0.06]">
+              {improvements.map((it) => {
+                const [label, text] = Array.isArray(it) ? it : [null, it];
+                return (
+                  <li
+                    key={label || text}
+                    className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+                  >
+                    {label && (
+                      <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
+                        {label}
+                      </h3>
+                    )}
+                    <p
+                      className={`text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0 ${
+                        label ? '' : 'md:col-span-2'
+                      }`}
+                    >
+                      {text}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
 
-      {improvements.length > 0 && (
-        <section className={cardClass}>
-          <SectionLabel className="mb-5">Future Improvements</SectionLabel>
-          <ul className="space-y-4 text-neutral-300 text-sm md:text-[15px]">
-            {improvements.map((it) => {
-              const [label, text] = Array.isArray(it) ? it : [null, it];
-              return (
-                <li key={label || text} className="flex items-start gap-3.5">
-                  <BulletPoint />
-                  <span className="leading-relaxed">
-                    {label && <strong className="text-white block mb-1 font-medium">{label}</strong>}
-                    {text}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      <div className="pt-2 flex justify-start">
+      <footer className="mt-16 pt-8 border-t border-white/[0.08] flex justify-start">
         <button
           type="button"
           onClick={() => transformTo('/', 'return')}
-          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-400 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
         >
-          <ArrowLeftIcon size={14} /> Return home
+          <ArrowLeftIcon size={13} /> Return home
         </button>
-      </div>
+      </footer>
     </article>
   );
 }

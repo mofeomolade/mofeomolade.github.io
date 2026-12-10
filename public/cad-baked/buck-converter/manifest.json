@@ -1,0 +1,52 @@
+{
+  "projectId": "buck-converter",
+  "updatedAt": "2026-12-09T23:06:09.974Z",
+  "hasSch": true,
+  "hasPcb": true,
+  "has3d": true,
+  "sheets": [
+    {
+      "index": 0,
+      "file": "Buck.SchDoc",
+      "title": "Buck"
+    }
+  ],
+  "hierarchy": [
+    {
+      "index": 0,
+      "file": "Buck.SchDoc",
+      "title": "Buck",
+      "children": []
+    }
+  ],
+  "pcbLayers": [
+    {
+      "id": "top",
+      "name": "Top Layer",
+      "color": "#ef4444",
+      "group": "copper",
+      "order": 50
+    },
+    {
+      "id": "mid1",
+      "name": "GND",
+      "color": "#c084fc",
+      "group": "copper",
+      "order": 38
+    },
+    {
+      "id": "mid2",
+      "name": "PWR",
+      "color": "#22c55e",
+      "group": "copper",
+      "order": 36
+    },
+    {
+      "id": "bottom",
+      "name": "Bottom Layer",
+      "color": "#3b82f6",
+      "group": "copper",
+      "order": 20
+    }
+  ]
+}

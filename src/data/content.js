@@ -70,9 +70,10 @@ export const projects = [
     id: 'buck-converter',
     title: '5V Buck Converter',
     heading: '5V Buck Converter',
-    desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency.',
+    desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency',
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
+    cad: true,
     model: {
       src: '/models/buck-converter.hbin',
       motion: 'top-showcase',
@@ -80,7 +81,7 @@ export const projects = [
     },
     decisions: [
       {
-        title: "Discrete components vs. a controller IC",
+        title: "Discrete components vs.  IC",
         chose: "Designed the power and control stages from scratch with discrete components",
         why: "I want to gain a deep understanding of power electronics fundamentals, so using a controller IC would rob me of key learning. Opting for discrete components allows me to learn how a buck converter works down to each individual component of the power and control stages.",
       },
@@ -91,7 +92,7 @@ export const projects = [
         tradeoff: "A lower switching frequency requires a larger inductor which takes up more space on the board. Increases board size and manufacturing cost."
       },
       {
-        title: "Voltage mode vs. current mode control",
+        title: "Voltage mode vs. current mode",
         chose: "Voltage mode",
         why: "Voltage mode control uses a simple feedback loop compared to the nested feedback structure required for current mode control. Since I lack analog circuit and control theory background (as of the time of this project), I prefer the simpler option.",
       },
@@ -134,26 +135,26 @@ export const projects = [
     id: 'battery-pack-boards',
     title: 'Battery Management System',
     heading: 'Battery Management System',
-    status: 'In progress',
-    desc: 'BMS daughterboards and thermistor temperature sensing boards for the high-voltage tractive battery pack of an FSAE electric race car.',
+    desc: 'BMS daughterboards for the 588V tractive battery pack of a Formula SAE Electric car',
     tech: ['Altium', 'LTspice', 'ADBMS',],
+    cad: true,
     model: {
       src: '/models/battery-pack-boards.hbin',
       motion: 'top-showcase',
     },
     decisions: [
       {
-        title: "Restoring ADBMS bidirectional communication",
+        title: "Thermistor sensing path",
         chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
-        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. ",
+        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. Removing the op-amps from each thermistor signal line allows the IC to properly detect if there is a break in the temperature sensing path. ",
       },
       {
         title: "Internal vs. external cell balancing",
         chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
-        why: "Using external switches improves thermal dissipation and passive balancing efficiency. Resolves the issue of blowing internal MOSFETs. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
+        why: "Using external switches improves thermal dissipation and passive balancing efficiency. This resolves the issue of blowing internal MOSFETs we faced with past revisions. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
       },
       {
-        title: "SMD vs. through hole balancing resistors",
+        title: "SMD vs. THT balancing resistors",
         chose: "Through hole axial resistors instead of 2512 SMD resistors",
         why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125°C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
         tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since though resistors mostly dissipate heat through their body, adding an extended solder mask to the through hole pads would have a minimal impact on limiting temperature rise"
@@ -185,7 +186,7 @@ export const projects = [
     id: 'motor-controller',
     title: '4-Channel Motor Controller',
     heading: '4-Channel Motor Controller',
-    desc: 'Custom 4-channel motor controller PCB with 150W continuous power and CAN communication.',
+    desc: '150 W multichannel motor controller with CAN communication and Hall Effect sensing',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     model: {
       src: '/models/motor-controller.hbin',
@@ -210,7 +211,7 @@ export const projects = [
       },
     ],
     highlights: [
-      ['System Architecture', 'Owned the complete design lifecycle of a 4-channel motor controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs.'],
+      ['System Architecture', 'Owned the complete design lifecycle of a 4-channel motor controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control.'],
       ['MCU & Telemetry', 'Architected system around the Teensy 4.1 600 MHz ARM Cortex-M7 to support multi-channel PWM generation, real-time Hall-effect decoding, and CAN telemetry speeds of up to 1Mbit/s.'],
       ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
       ['Hardware Validation', 'Performed extensive hardware debugging to resolve buck converter faults, validating frequency responses using an oscilloscope to optimize passive component sizing and prevent underdamping. Also used oscilloscope to verify MAX33040E CAN bus transceiver signal integrity.'],
@@ -236,7 +237,7 @@ export const projects = [
     id: 'pid-robot',
     title: 'Self-Balancing Robot',
     heading: 'Self-Balancing Robot',
-    desc: 'Self-balancing robot on an ESP32-C3 with a from-scratch IMU driver and PID control.',
+    desc: '2-wheel self-balancing robot on with custom IMU drivers and PID control firmware',
     tech: ['ESP32', 'C/C++', 'I2C'],
     model: {
       src: '/models/pid-robot.hbin',
