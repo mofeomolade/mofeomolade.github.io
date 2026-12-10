@@ -104,16 +104,16 @@ export const projects = [
       {
         title: "2-layer vs. 4-layer PCB stackup",
         chose: "4-layer",
-        why: "Signal integrity is crucial, so maintaining an unobstructed GND return path on an adjacent layer for every trace is important. Routing on 4 layers makes it significantly easier to achieve this, and the additional cost isn't a factor. Thermal regulation is also very important for a buck converter in continuous operation. With a 4-layer board, I was able to have two dedicated GND planes (layers 2 & 4). These large copper pours, paired with GND stitching, help with thermal dissipation.",
+        why: "Signal integrity is crucial, so maintaining an unobstructed GND return path on an adjacent layer for every trace is important. Routing on 4 layers makes it significantly easier to achieve this, and the additional cost isn't a factor. Thermal regulation is also very important for a buck converter in continuous operation. With a 4-layer board, I was able to have two dedicated GND planes (layers 2 and 4). These large copper pours, paired with GND stitching, help with thermal dissipation.",
       },
     ],
     highlights: [
       ['Power Architecture', 'Designed an asynchronous buck converter PCBA stepping down an 18V–25.2V input to 5V at up to 500 mA with 85% peak efficiency, maintaining CCM down to a 100 mA minimum load.'],
       ['PWM Controller', 'Designed an analog voltage mode PWM controller at 100 kHz, driving an LM334 constant-current source into a TLC555 timer to generate a linear sawtooth ramp fed into an MCP6561 comparator.'],
       ['Compensator', 'Implemented an active Type III compensation network using an MCP6021 Op-amp to cancel the 2.06 kHz LC double pole, achieving a 57.41° phase margin and 18.31 dB gain margin at a 3.38 kHz crossover frequency.'],
-      ['Transient Response', 'Engineered an RC soft-start circuit on the 2.5V reference to suppress overshoot and limit inrush current to 10 mA.'],
+      ['Transient Response', 'Engineered an RC soft-start circuit on the 2.5V reference to suppress output voltage overshoot and limit inrush current to 10 mA.'],
       ['PCB Layout', 'Routed a compact 4-layer PCB in Altium, isolating sensitive feedback and timing traces from the high di/dt switching node and integrating a dedicated ground plane to suppress switching noise.'],
-      ['Testing', 'Validated power rail voltages with DMM and tested step-load transient response using an oscilloscope.']
+      ['Testing', 'Validated power rail voltages with DMM and tested step-load transient response with oscilloscope.']
     ],
     links: [
       ['Planning Document', 'https://drive.google.com/file/d/1GUGJ41Ly34sU3f9lQwCAKZL2yV-m_Rey/view?usp=sharing'],
@@ -156,8 +156,8 @@ export const projects = [
       {
         title: "SMD vs. THT balancing resistors",
         chose: "Through hole axial resistors instead of 2512 SMD resistors",
-        why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125°C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
-        tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since though resistors mostly dissipate heat through their body, adding an extended solder mask to the through hole pads would have a minimal impact on limiting temperature rise"
+        why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125 °C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
+        tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since through hole resistors mostly dissipate heat through their body, adding an extended solder mask to the pads would have a minimal impact on limiting temperature rise"
       },
     ],
     highlights: [

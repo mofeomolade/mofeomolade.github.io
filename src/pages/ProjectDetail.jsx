@@ -17,7 +17,7 @@ const linkRank = (label, url) => {
 
 function SectionHeading({ children }) {
   return (
-    <h2 className="font-mono text-xs font-medium tracking-[0.2em] uppercase text-[#4ade80]/90 pb-3 mb-6 border-b border-white/[0.08]">
+    <h2 className="font-display text-lg sm:text-xl font-medium tracking-tight text-[#4ade80] pb-3 mb-6 border-b border-white/[0.08]">
       {children}
     </h2>
   );
@@ -80,16 +80,18 @@ export default function ProjectDetail() {
 
         {/* Clean single-line metadata bar */}
         <div className="mt-7 py-3.5 border-y border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-mono text-xs">
-            <span className="uppercase tracking-[0.16em] text-neutral-500">Tools</span>
-            <span className="text-neutral-300 tracking-wide">
-              {project.tech.map((t, i) => (
-                <Fragment key={t}>
-                  {i > 0 && <span className="text-neutral-600 mx-2" aria-hidden="true">·</span>}
-                  {t}
-                </Fragment>
-              ))}
-            </span>
+          <div className="flex flex-wrap items-center font-mono text-xs text-neutral-300 tracking-wide">
+            {project.tech.map((t, i) => (
+              <Fragment key={t}>
+                {i > 0 && (
+                  <span
+                    className="inline-block w-[3px] h-[3px] rounded-full bg-neutral-500 mx-2.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{t}</span>
+              </Fragment>
+            ))}
           </div>
 
           {resources.length > 0 && (
@@ -137,6 +139,25 @@ export default function ProjectDetail() {
 
       {/* Editorial engineering breakdown — calm hierarchy, zero popping accordions */}
       <div className="space-y-16">
+        <section>
+          <SectionHeading>Technical Highlights</SectionHeading>
+          <ul className="divide-y divide-white/[0.06]">
+            {project.highlights.map(([label, text]) => (
+              <li
+                key={label}
+                className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+              >
+                <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
+                  {label}
+                </h3>
+                <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
+                  {text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {hasDecisions && (
           <section>
             <SectionHeading>Design Choices</SectionHeading>
@@ -152,7 +173,7 @@ export default function ProjectDetail() {
                     key={item.title}
                     className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
                   >
-                    <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
+                    <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
                       {item.title}
                     </h3>
 
@@ -168,25 +189,6 @@ export default function ProjectDetail() {
           </section>
         )}
 
-        <section>
-          <SectionHeading>Technical Highlights</SectionHeading>
-          <ul className="divide-y divide-white/[0.06]">
-            {project.highlights.map(([label, text]) => (
-              <li
-                key={label}
-                className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
-              >
-                <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
-                  {label}
-                </h3>
-                <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
-                  {text}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         {improvements.length > 0 && (
           <section>
             <SectionHeading>Future Improvements</SectionHeading>
@@ -199,7 +201,7 @@ export default function ProjectDetail() {
                     className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
                   >
                     {label && (
-                      <h3 className="text-white font-medium text-[15px] md:text-base leading-snug">
+                      <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
                         {label}
                       </h3>
                     )}

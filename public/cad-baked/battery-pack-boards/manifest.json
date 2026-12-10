@@ -1,6 +1,6 @@
 {
   "projectId": "battery-pack-boards",
-  "updatedAt": "2026-12-09T23:06:09.151Z",
+  "updatedAt": "2026-12-10T02:24:01.780Z",
   "hasSch": true,
   "hasPcb": true,
   "has3d": true,
@@ -123,7 +123,7 @@
   "pcbLayers": [
     {
       "id": "top",
-      "name": "Top Layer",
+      "name": "Top",
       "color": "#ef4444",
       "group": "copper",
       "order": 50
@@ -144,7 +144,7 @@
     },
     {
       "id": "bottom",
-      "name": "Bottom Layer",
+      "name": "Bottom",
       "color": "#3b82f6",
       "group": "copper",
       "order": 20

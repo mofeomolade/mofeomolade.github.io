@@ -325,12 +325,11 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     if (cssW <= 0 || cssH <= 0) return;
     const bw = Math.max(pcb.bounds.maxX - pcb.bounds.minX, 1);
     const bh = Math.max(pcb.bounds.maxY - pcb.bounds.minY, 1);
-    const padX = 32;
-    const padY = 28;
+    const padX = cssW >= 640 ? 28 : 16;
+    const padY = cssW >= 640 ? 24 : 16;
     const availW = Math.max(cssW - padX * 2, 120);
     const availH = Math.max(cssH - padY * 2, 120);
-    // Slightly compact scale so boards sit centered in the panel clear of the left layer selector
-    const s = Math.min(availW / bw, availH / bh) * 0.68;
+    const s = Math.min(availW / bw, availH / bh) * 0.9;
     viewRef.current = {
       scale: s,
       tx: (cssW - bw * s) * 0.5,

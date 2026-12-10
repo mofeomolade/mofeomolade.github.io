@@ -14,14 +14,14 @@ const UNITS_TO_MM = 0.0254 / 10000;
 
 // Legacy Altium layer byte -> canonical layer ID, display name, classic Altium color, draw order
 const LEGACY_LAYER_MAP = {
-  1: { id: 'top', name: 'Top Layer', color: '#ef4444', group: 'copper', order: 50 },
+  1: { id: 'top', name: 'Top', color: '#ef4444', group: 'copper', order: 50 },
   2: { id: 'mid1', name: 'Mid-Layer 1', color: '#c084fc', group: 'copper', order: 38 },
   3: { id: 'mid2', name: 'Mid-Layer 2', color: '#22c55e', group: 'copper', order: 36 },
   4: { id: 'mid3', name: 'Mid-Layer 3', color: '#22d3ee', group: 'copper', order: 34 },
   5: { id: 'mid4', name: 'Mid-Layer 4', color: '#f472b6', group: 'copper', order: 32 },
   6: { id: 'mid5', name: 'Mid-Layer 5', color: '#a78bfa', group: 'copper', order: 30 },
   7: { id: 'mid6', name: 'Mid-Layer 6', color: '#38bdf8', group: 'copper', order: 28 },
-  32: { id: 'bottom', name: 'Bottom Layer', color: '#3b82f6', group: 'copper', order: 20 },
+  32: { id: 'bottom', name: 'Bottom', color: '#3b82f6', group: 'copper', order: 20 },
   33: { id: 'top-overlay', name: 'Top Overlay', color: '#facc15', group: 'silk', order: 70 },
   34: { id: 'bottom-overlay', name: 'Bottom Overlay', color: '#a3e635', group: 'silk', order: 18 },
   37: { id: 'top-solder', name: 'Top Solder', color: '#a855f7', group: 'mask', order: 55 },

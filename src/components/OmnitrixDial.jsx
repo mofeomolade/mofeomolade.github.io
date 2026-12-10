@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { OmnitrixIcon } from './icons';
 import { bootState } from '../bootState';
 import { useTransformNavigate } from '../hooks';
@@ -190,8 +190,15 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Periodic automatic rotation — gives 3D PCBs enough time to showcase their full sweep/flip
+  // Periodic automatic rotation — preserves elapsed dwell time across hover pauses
+  const stepShownAtRef = useRef(0);
+  const lastStepRef = useRef(stepCount);
+
   useEffect(() => {
+    if (lastStepRef.current !== stepCount || stepShownAtRef.current === 0) {
+      lastStepRef.current = stepCount;
+      stepShownAtRef.current = performance.now();
+    }
     if (bootPhase !== 'ready' || paused || count <= 1) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -204,9 +211,12 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
         ? 3500
         : 2800;
 
+    const elapsed = performance.now() - stepShownAtRef.current;
+    const remaining = Math.max(850, dwellMs - elapsed);
+
     const id = setTimeout(() => {
       setStepCount((s) => s + 1);
-    }, dwellMs);
+    }, remaining);
     return () => clearTimeout(id);
   }, [bootPhase, paused, count, stepCount, activeProject]);
 

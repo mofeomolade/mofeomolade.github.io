@@ -57,7 +57,7 @@ function wrapBoxText(ctx, text, maxW) {
  * Interactive pan & zoom HTML5 canvas renderer for native Altium `.SchDoc` sheets.
  * No object selection — smooth cursor & touch pan/pinch-zoom only.
  */
-const SchCanvas = forwardRef(function SchCanvas({ sheet, hasSidebar = true }, ref) {
+const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const viewRef = useRef({ scale: 1, tx: 0, ty: 0 });
@@ -650,18 +650,17 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet, hasSidebar = true }, re
     const cssW = canvas.clientWidth;
     const cssH = canvas.clientHeight;
     if (cssW <= 0 || cssH <= 0) return;
-    const leftReserve = hasSidebar && cssW >= 640 ? 236 : 16;
-    const pad = 16;
-    const availW = Math.max(cssW - leftReserve - pad * 2, 160);
+    const pad = cssW >= 640 ? 16 : 10;
+    const availW = Math.max(cssW - pad * 2, 160);
     const availH = Math.max(cssH - pad * 2, 160);
     const s = Math.min(availW / (sheet.width || 1500), availH / (sheet.height || 950));
     viewRef.current = {
       scale: s,
-      tx: leftReserve + pad + (availW - (sheet.width || 1500) * s) * 0.5,
+      tx: pad + (availW - (sheet.width || 1500) * s) * 0.5,
       ty: pad + (availH - (sheet.height || 950) * s) * 0.5,
     };
     scheduleRender();
-  }, [sheet, hasSidebar, scheduleRender]);
+  }, [sheet, scheduleRender]);
 
   const zoomAt = useCallback(
     (factor, clientX, clientY) => {

@@ -23,13 +23,18 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
     const cam = camRef.current;
     const ctrl = ctrlRef.current;
     if (!cam || !ctrl) return;
-    ctrl.target.set(0, 0, 0);
+    // Pull back slightly on narrow mobile viewports so wide horizontal boards fit without side clipping
+    const aspect = cam.aspect || 1.5;
+    const distScale = aspect < 1.45 ? 1.45 / Math.max(aspect, 0.72) : 1;
     if (preset === 'top') {
-      cam.position.set(0, 2.75, 0.001);
+      ctrl.target.set(0, 0, 0);
+      cam.position.set(0, 2.85 * distScale, 0.001);
     } else if (preset === 'bottom') {
-      cam.position.set(0, -2.75, 0.001);
+      ctrl.target.set(0, 0, 0);
+      cam.position.set(0, -2.85 * distScale, 0.001);
     } else {
-      cam.position.set(1.35, 1.95, 2.05);
+      ctrl.target.set(0, -0.05, 0);
+      cam.position.set(1.52 * distScale, 2.2 * distScale, 2.3 * distScale);
     }
     ctrl.update();
   };
@@ -68,13 +73,10 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(
-      36,
-      Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1),
-      0.05,
-      50
-    );
-    camera.position.set(1.35, 1.95, 2.05);
+    const initAspect = Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1);
+    const initDistScale = initAspect < 1.45 ? 1.45 / Math.max(initAspect, 0.72) : 1;
+    const camera = new THREE.PerspectiveCamera(36, initAspect, 0.05, 50);
+    camera.position.set(1.52 * initDistScale, 2.2 * initDistScale, 2.3 * initDistScale);
     camRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -109,6 +111,7 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
     scene.add(under);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, -0.05, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = true;
