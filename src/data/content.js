@@ -29,15 +29,17 @@ export const experience = [
 
 export const tools = [
   { src: '/altium-logo.png', title: 'Altium' },
+  {title: 'KiCad'},
   { src: '/LT.png', title: 'LTspice' },
   { icon: 'git', title: 'Git' },
-  { src: '/MATLAB.png', title: 'MATLAB' },
 ];
 
 export const languages = [
   { src: '/C.png', title: 'C/C++' },
+  { title: 'Python'},
+  { src: '/MATLAB.png', title: 'MATLAB' },
   { src: '/systemverilog.png', title: 'SystemVerilog', size: 64 },
-  { src: '/riscv_logo.png', title: 'RISC-V Assembly', size: 48 },
+  { src: '/riscv_logo.png', title: 'Assembly', size: 48 },
   { src: '/javalogo.png', title: 'Java', size: 44 },
 ];
 

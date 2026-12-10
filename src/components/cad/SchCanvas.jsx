@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -659,8 +659,8 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
       tx: pad + (availW - (sheet.width || 1500) * s) * 0.5,
       ty: pad + (availH - (sheet.height || 950) * s) * 0.5,
     };
-    scheduleRender();
-  }, [sheet, scheduleRender]);
+    render();
+  }, [sheet, render]);
 
   const zoomAt = useCallback(
     (factor, clientX, clientY) => {
@@ -690,15 +690,18 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
     [fitView, zoomAt]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     fitView();
+  }, [fitView]);
+
+  useEffect(() => {
     const ro = new ResizeObserver(() => scheduleRender());
     if (containerRef.current) ro.observe(containerRef.current);
     return () => {
       ro.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [fitView, scheduleRender]);
+  }, [scheduleRender]);
 
   // Non-passive wheel zoom so page doesn't scroll while zooming the schematic
   useEffect(() => {

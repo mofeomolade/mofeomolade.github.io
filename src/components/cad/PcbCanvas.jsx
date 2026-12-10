@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 
 const LAYER_COLORS = {
   top: '#ef4444',
@@ -78,9 +78,43 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
   const dragRef = useRef({ active: false, x: 0, y: 0, pointers: new Map(), pinchDist: 0 });
   const rafRef = useRef(0);
 
+  // Memoize layer-indexed primitives & colors once per board so pan/zoom frames do zero allocations
+  const indexed = useMemo(() => {
+    if (!pcb) return null;
+    const p = pcb.primitives || {};
+    const byLayer = (arr) => {
+      const map = new Map();
+      for (const item of arr || []) {
+        const lid = item[0];
+        let list = map.get(lid);
+        if (!list) {
+          list = [];
+          map.set(lid, list);
+        }
+        list.push(item);
+      }
+      return map;
+    };
+    const orderedLayers = [...DRAW_ORDER];
+    const colorMap = new Map(Object.entries(LAYER_COLORS));
+    for (const l of pcb.layers || []) {
+      if (!orderedLayers.includes(l.id)) orderedLayers.push(l.id);
+      if (l.color) colorMap.set(l.id, l.color);
+    }
+    return {
+      orderedLayers,
+      colorMap,
+      regionsByLayer: byLayer(p.regions),
+      fillsByLayer: byLayer(p.fills),
+      tracksByLayer: byLayer(p.tracks),
+      arcsByLayer: byLayer(p.arcs),
+      padsByLayer: byLayer(p.pads),
+    };
+  }, [pcb]);
+
   const render = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !pcb) return;
+    if (!canvas || !pcb || !indexed) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -109,10 +143,7 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       if (id === 'multi') return true; // Multi-Layer THT pads & vias are always shown
       return visibleLayers ? visibleLayers[id] !== false : true;
     };
-    const layerColor = (id) => {
-      const meta = pcb.layers?.find((l) => l.id === id);
-      return meta?.color || LAYER_COLORS[id] || '#94a3b8';
-    };
+    const layerColor = (id) => indexed.colorMap.get(id) || '#94a3b8';
 
     ctx.save();
     ctx.translate(tx, ty);
@@ -135,30 +166,17 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     }
 
     const p = pcb.primitives || {};
-    const orderedLayers = [...DRAW_ORDER];
-    for (const l of pcb.layers || []) {
-      if (!orderedLayers.includes(l.id)) orderedLayers.push(l.id);
-    }
+    const {
+      orderedLayers,
+      regionsByLayer,
+      fillsByLayer,
+      tracksByLayer,
+      arcsByLayer,
+      padsByLayer,
+    } = indexed;
 
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-
-    // Index primitives by layer for crisp Altium painter's order
-    const byLayer = (arr) => {
-      const map = new Map();
-      for (const item of arr || []) {
-        const lid = item[0];
-        if (!map.has(lid)) map.set(lid, []);
-        map.get(lid).push(item);
-      }
-      return map;
-    };
-
-    const regionsByLayer = byLayer(p.regions);
-    const fillsByLayer = byLayer(p.fills);
-    const tracksByLayer = byLayer(p.tracks);
-    const arcsByLayer = byLayer(p.arcs);
-    const padsByLayer = byLayer(p.pads);
 
     for (const lid of orderedLayers) {
       if (!layerVisible(lid)) continue;
@@ -307,7 +325,7 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     }
 
     ctx.restore();
-  }, [pcb, visibleLayers]);
+  }, [pcb, indexed, visibleLayers]);
 
   const scheduleRender = useCallback(() => {
     if (rafRef.current) return;
@@ -335,8 +353,8 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       tx: (cssW - bw * s) * 0.5,
       ty: (cssH - bh * s) * 0.5,
     };
-    scheduleRender();
-  }, [pcb, scheduleRender]);
+    render();
+  }, [pcb, render]);
 
   const zoomAt = useCallback(
     (factor, clientX, clientY) => {
@@ -366,8 +384,8 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     [fitView, zoomAt]
   );
 
-  // Re-fit when PCB changes; re-render when layer toggles change
-  useEffect(() => {
+  // Re-fit synchronously before paint when PCB changes; re-render when layer toggles change
+  useLayoutEffect(() => {
     fitView();
   }, [pcb, fitView]);
 

@@ -67,10 +67,8 @@ export default function AboutOverlay({ onClose }) {
           </h3>
           <p className="text-sm sm:text-[15px] leading-relaxed text-neutral-300">
             Second-year UBC Computer Engineering student focusing on electrical hardware design.
-            Currently building BMS hardware for{' '}
-            <span className="text-white font-medium">UBC Formula Electric</span>. Seeking a
-            hardware co-op for <span className="text-[#4ade80] font-medium">Summer &apos;27</span>.
-          </p>
+            Currently building BMS hardware for UBC Formula Electric. Seeking a co-op for <span className="text-[#4ade80] font-medium">Summer &apos;27</span>.
+          </p> 
         </div>
 
         {/* Experience */}

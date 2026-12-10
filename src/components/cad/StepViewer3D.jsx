@@ -2,22 +2,31 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadColoredStepGeometry } from './cadLoader';
+import { getCachedStepGeometry, loadColoredStepGeometry } from './stepLoader';
 
 /**
  * Interactive full-color 3D STEP PCB viewer.
- * Supports smooth cursor & finger rotate, pan, and zoom via OrbitControls.
+ * - Hydrates synchronously from pre-decoded geometry cache (zero loading flash).
+ * - Defers PMREM RoomEnvironment bake until after the first painted frame for instant startup.
+ * - Pauses rAF rendering when inactive so switching tabs keeps WebGL alive at 0% GPU cost.
  */
-const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, ref) {
+const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUserInteract }, ref) {
   const mountRef = useRef(null);
   const ctrlRef = useRef(null);
   const camRef = useRef(null);
+  const activeRef = useRef(active);
+  const resumeRef = useRef(null);
   const onUserInteractRef = useRef(onUserInteract);
-  const [status, setStatus] = useState('loading');
+  const [status, setStatus] = useState(() => (getCachedStepGeometry(url) ? 'ready' : 'loading'));
 
   useEffect(() => {
     onUserInteractRef.current = onUserInteract;
   }, [onUserInteract]);
+
+  useEffect(() => {
+    activeRef.current = active;
+    if (active) resumeRef.current?.();
+  }, [active]);
 
   const applyView = (preset) => {
     const cam = camRef.current;
@@ -70,10 +79,15 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
 
     let cancelled = false;
     let rafId = 0;
+    let envTimer = 0;
+    let pmrem = null;
+    let envTex = null;
 
     const scene = new THREE.Scene();
 
-    const initAspect = Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1);
+    const initW = Math.max(container.clientWidth, 1);
+    const initH = Math.max(container.clientHeight, 1);
+    const initAspect = initW / initH;
     const initDistScale = initAspect < 1.45 ? 1.45 / Math.max(initAspect, 0.72) : 1;
     const camera = new THREE.PerspectiveCamera(36, initAspect, 0.05, 50);
     camera.position.set(1.52 * initDistScale, 2.2 * initDistScale, 2.3 * initDistScale);
@@ -85,24 +99,18 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
       powerPreference: 'high-performance',
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth || 1, container.clientHeight || 1);
+    renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.76;
     container.appendChild(renderer.domElement);
 
-    // Subtle PBR Studio IBL environment map for realistic aluminum, solder & copper sheen without washing out colors
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    scene.environmentIntensity = 0.34;
-
-    // Calm, balanced studio lighting
-    scene.add(new THREE.HemisphereLight('#e2e8f0', '#0f172a', 0.36));
-    const key = new THREE.DirectionalLight('#ffffff', 0.85);
+    // Instant balanced studio lights (0ms startup stall)
+    scene.add(new THREE.HemisphereLight('#e2e8f0', '#0f172a', 0.46));
+    const key = new THREE.DirectionalLight('#ffffff', 0.92);
     key.position.set(3.8, 6.0, 3.2);
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight('#cbd5e1', 0.3);
+    const fill = new THREE.DirectionalLight('#cbd5e1', 0.34);
     fill.position.set(-4.2, 2.8, -2.8);
     scene.add(fill);
 
@@ -133,22 +141,42 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
     let mesh = null;
     let material = null;
 
-    loadColoredStepGeometry(url)
-      .then((geometry) => {
-        if (cancelled) return;
-        material = new THREE.MeshStandardMaterial({
-          vertexColors: true,
-          roughness: 0.44,
-          metalness: 0.2,
-          side: THREE.DoubleSide,
-        });
-        mesh = new THREE.Mesh(geometry, material);
-        scene.add(mesh);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('error');
+    const attachGeometry = (geometry) => {
+      if (cancelled) return;
+      material = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.44,
+        metalness: 0.2,
+        side: THREE.DoubleSide,
       });
+      mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
+      // Paint frame #1 immediately before deferring PMREM reflections
+      controls.update();
+      renderer.render(scene, camera);
+      setStatus('ready');
+
+      // Defer RoomEnvironment IBL bake so initial frame appears instantaneously
+      envTimer = setTimeout(() => {
+        if (cancelled) return;
+        pmrem = new THREE.PMREMGenerator(renderer);
+        envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        scene.environmentIntensity = 0.32;
+        if (activeRef.current) renderer.render(scene, camera);
+      }, 45);
+    };
+
+    const cachedGeom = getCachedStepGeometry(url);
+    if (cachedGeom) {
+      attachGeometry(cachedGeom);
+    } else {
+      loadColoredStepGeometry(url)
+        .then(attachGeometry)
+        .catch(() => {
+          if (!cancelled) setStatus('error');
+        });
+    }
 
     const onResize = () => {
       const w = container.clientWidth;
@@ -157,26 +185,39 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, onUserInteract }, r
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      if (activeRef.current) renderer.render(scene, camera);
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
 
     const animate = () => {
-      if (cancelled) return;
+      if (cancelled || !activeRef.current) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
     };
-    animate();
+
+    resumeRef.current = () => {
+      if (cancelled) return;
+      onResize();
+      if (!rafId) animate();
+    };
+
+    if (activeRef.current) animate();
 
     return () => {
       cancelled = true;
+      resumeRef.current = null;
       cancelAnimationFrame(rafId);
+      clearTimeout(envTimer);
       ro.disconnect();
       controls.removeEventListener('start', handleControlStart);
       controls.dispose();
-      envTex.dispose();
-      pmrem.dispose();
+      envTex?.dispose();
+      pmrem?.dispose();
       if (mesh) scene.remove(mesh);
       if (material) material.dispose();
       renderer.dispose();

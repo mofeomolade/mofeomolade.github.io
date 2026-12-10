@@ -1,14 +1,14 @@
 /**
- * Lightweight browser loader & cache for pre-baked CAD assets (`public/cad-baked/<id>/`).
- * Uses native `DecompressionStream('gzip')` so zero decompression JS ships to the client.
+ * Lightweight browser loader & synchronous-read cache for pre-baked 2D CAD assets
+ * (`public/cad-baked/<id>/`). Manifests are statically bundled from `build-cad.mjs`
+ * so manifest lookup takes 0ms with zero network round-trip.
  */
-import * as THREE from 'three';
+import { CAD_MANIFESTS } from './cadManifests.generated';
 
-const manifestCache = new Map();
-const jsonCache = new Map();
-const meshCache = new Map();
+const jsonPromiseCache = new Map();
+const jsonResolvedCache = new Map();
 
-async function gunzipBuffer(arrayBuffer) {
+export async function gunzipBuffer(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   // If server already decompressed (Content-Encoding: gzip) or plain JSON/CBIN, pass through
   if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
@@ -19,95 +19,47 @@ async function gunzipBuffer(arrayBuffer) {
   return await new Response(stream).arrayBuffer();
 }
 
-export async function loadCadManifest(projectId) {
-  if (manifestCache.has(projectId)) return manifestCache.get(projectId);
-  const promise = fetch(`/cad-baked/${projectId}/manifest.json`, { cache: 'no-cache' })
-    .then((res) => (res.ok ? res.json() : null))
-    .catch(() => null);
-  manifestCache.set(projectId, promise);
-  return promise;
+export function getCadManifest(projectId) {
+  return CAD_MANIFESTS[projectId] || null;
 }
 
-export async function loadCadJson(url) {
-  if (jsonCache.has(url)) return jsonCache.get(url);
+function cadJsonKey(projectId, kind) {
+  return `${projectId}:${kind}`;
+}
+
+export function getCachedCadAsset(projectId, kind) {
+  return jsonResolvedCache.get(cadJsonKey(projectId, kind)) || null;
+}
+
+export async function loadCadAsset(projectId, kind) {
+  const key = cadJsonKey(projectId, kind);
+  if (jsonPromiseCache.has(key)) return jsonPromiseCache.get(key);
+  const manifest = getCadManifest(projectId);
+  const suffix = manifest?.updatedAt ? `?v=${encodeURIComponent(manifest.updatedAt)}` : '';
+  const url = `/cad-baked/${projectId}/${kind}.json.gz${suffix}`;
   const promise = fetch(url)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
     })
     .then(gunzipBuffer)
-    .then((buf) => JSON.parse(new TextDecoder().decode(buf)));
-  jsonCache.set(url, promise);
-  promise.catch(() => jsonCache.delete(url));
+    .then((buf) => {
+      const parsed = JSON.parse(new TextDecoder().decode(buf));
+      jsonResolvedCache.set(key, parsed);
+      return parsed;
+    });
+  jsonPromiseCache.set(key, promise);
+  promise.catch(() => jsonPromiseCache.delete(key));
   return promise;
 }
 
 /**
- * Decode a CBIN v1 colored 3D mesh into a Three.js BufferGeometry with per-vertex RGB colors.
+ * Quietly prefetch tiny 2D CAD payloads (`pcb.json.gz` ~5–37 KB, `sch.json.gz` ~6–34 KB)
+ * in parallel with 0ms manifest lookup so opening a project or switching tabs is instant.
  */
-function decodeCbin(arrayBuffer) {
-  const view = new DataView(arrayBuffer);
-  const magic =
-    String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
-  if (magic !== 'CBIN') throw new Error('Invalid CBIN header');
-
-  const vertexCount = view.getUint32(8, true);
-  const indexCount = view.getUint32(12, true);
-  const quantScale = view.getFloat32(16, true);
-  const flags = view.getUint32(20, true);
-  const useUint16 = (flags & 1) !== 0;
-
-  let offset = 24;
-  const qPos = new Int16Array(arrayBuffer, offset, vertexCount * 3);
-  offset += qPos.byteLength;
-  const qNorm = new Int8Array(arrayBuffer, offset, vertexCount * 3);
-  offset += qNorm.byteLength;
-  const uCol = new Uint8Array(arrayBuffer, offset, vertexCount * 3);
-  offset += uCol.byteLength;
-
-  // Align if needed and copy indices cleanly
-  const idxBytes = useUint16 ? indexCount * 2 : indexCount * 4;
-  const idxSlice = arrayBuffer.slice(offset, offset + idxBytes);
-  const indices = useUint16 ? new Uint16Array(idxSlice) : new Uint32Array(idxSlice);
-
-  const positions = new Float32Array(vertexCount * 3);
-  const invPos = quantScale / 32767;
-  for (let i = 0; i < qPos.length; i++) positions[i] = qPos[i] * invPos;
-
-  const normals = new Float32Array(vertexCount * 3);
-  const invNorm = 1 / 127;
-  for (let i = 0; i < qNorm.length; i++) normals[i] = qNorm[i] * invNorm;
-
-  // Convert sRGB STEP byte colors to linear Three.js Float32 vertex colors for accurate PBR lighting
-  const colors = new Float32Array(vertexCount * 3);
-  const tmpColor = new THREE.Color();
-  for (let i = 0; i < vertexCount; i++) {
-    tmpColor.setRGB(uCol[i * 3] / 255, uCol[i * 3 + 1] / 255, uCol[i * 3 + 2] / 255, THREE.SRGBColorSpace);
-    colors[i * 3] = tmpColor.r;
-    colors[i * 3 + 1] = tmpColor.g;
-    colors[i * 3 + 2] = tmpColor.b;
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-export async function loadColoredStepGeometry(url) {
-  if (meshCache.has(url)) return meshCache.get(url);
-  const promise = fetch(url)
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.arrayBuffer();
-    })
-    .then(gunzipBuffer)
-    .then(decodeCbin);
-  meshCache.set(url, promise);
-  promise.catch(() => meshCache.delete(url));
-  return promise;
+export function prefetchCadProject(projectId, { includeSch = true } = {}) {
+  const m = getCadManifest(projectId);
+  if (!m) return;
+  if (m.hasPcb) loadCadAsset(projectId, 'pcb').catch(() => {});
+  if (includeSch && m.hasSch) loadCadAsset(projectId, 'sch').catch(() => {});
 }

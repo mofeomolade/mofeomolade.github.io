@@ -3,6 +3,7 @@ import { OmnitrixIcon } from './icons';
 import { bootState } from '../bootState';
 import { useTransformNavigate } from '../hooks';
 import { loadProjectDetail, preloadImage } from '../utils';
+import { prefetchCadProject } from './cad/cadLoader';
 
 // Lazy-load Three.js + PcbHologram so initial First Paint downloads zero WebGL bundle!
 const loadPcbHologram = () => import('./PcbHologram');
@@ -228,9 +229,24 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     }
   }, [bootPhase, onBootStateChange]);
 
+  // Warm ProjectDetail chunk + tiny 2D CAD payloads immediately during boot so first click is 0ms instant
+  useEffect(() => {
+    const t = setTimeout(() => {
+      loadProjectDetail().catch(() => {});
+      for (const p of projects) {
+        if (p.cad) prefetchCadProject(p.id, { includeSch: true });
+      }
+    }, 150);
+    return () => clearTimeout(t);
+  }, [projects]);
+
   const prefetchActive = useCallback(() => {
     loadProjectDetail();
-    if (activeProject?.gallery?.[0]?.src) preloadImage(activeProject.gallery[0].src);
+    if (activeProject?.cad) {
+      prefetchCadProject(activeProject.id, { includeSch: true });
+    } else if (activeProject?.gallery?.[0]?.src) {
+      preloadImage(activeProject.gallery[0].src);
+    }
   }, [activeProject]);
 
   const openProject = useCallback(
@@ -238,7 +254,11 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
       bootState.lastProjectId = project.id;
       finishBootImmediately();
       loadProjectDetail();
-      if (project?.gallery?.[0]?.src) preloadImage(project.gallery[0].src);
+      if (project?.cad) {
+        prefetchCadProject(project.id, { includeSch: true });
+      } else if (project?.gallery?.[0]?.src) {
+        preloadImage(project.gallery[0].src);
+      }
       transformTo(`/projects/${project.id}`, 'enter');
     },
     [finishBootImmediately, transformTo]
