@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Procedurally generates a compact, single-sided, 100% original 3D PCB model for the
- * 4-Channel Motor Controller Omnitrix hologram.
+ * 4-Channel Actuator Controller Omnitrix hologram.
  *
  * Layout summary (compact 82 × 60 mm rounded rectangle, corner M3 holes, zero visible traces):
  * - Slim Teensy/Nano-style dev board cutting vertically top-to-bottom, raised on tall female
@@ -547,7 +547,7 @@ function addRaisedSlimDevBoard(mb, cx, cy) {
  * Full Board Assembly
  * =========================== */
 
-export function buildMotorControllerHologram() {
+export function buildActuatorControllerHologram() {
   const mb = new MeshBuilder();
 
   // 1. Compact 82 × 60 mm rounded-corner rectangular PCB with corner M3 mounting holes

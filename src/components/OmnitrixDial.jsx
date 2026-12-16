@@ -12,7 +12,7 @@ const PcbHologram = lazy(loadPcbHologram);
 
 /**
  * Classic Omnitrix-style Ben 10 alien silhouettes paired to each hardware project:
- * - motor-controller     -> Four Arms (4-channel drive)
+ * - actuator-controller  -> Four Arms (4-channel drive)
  * - pid-robot            -> XLR8 (high-speed wheeled balancing)
  * - buck-converter       -> Feedback (energy regulation & voltage feedback loop)
  * - battery-pack-boards  -> Buzzshock (living rechargeable battery cell)
@@ -30,7 +30,7 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
   };
 
   switch (id) {
-    case 'motor-controller':
+    case 'actuator-controller':
       // Four Arms — broad-shouldered 4-armed silhouette with forearm spikes & 2-toed stance
       return (
         <svg {...silhouette}>

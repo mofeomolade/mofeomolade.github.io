@@ -3,7 +3,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
-import { buildMotorControllerHologram } from './motor-controller-hologram.mjs';
+import { buildActuatorControllerHologram } from './actuator-controller-hologram.mjs';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'public', 'models');
@@ -30,8 +30,8 @@ const MODELS = [
     minEdgeLen: 0.018,
   },
   {
-    id: 'motor-controller',
-    procedural: buildMotorControllerHologram,
+    id: 'actuator-controller',
+    procedural: buildActuatorControllerHologram,
     scale: 0.80,
     weldCell: 0.004,
     normalBuckets: 2,

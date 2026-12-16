@@ -16,7 +16,7 @@
   - 4 highlighted projects with solid Ben 10 alien icons:
     - `buck-converter` (`5V Buck Converter`) — Omniverse Feedback
     - `battery-pack-boards` (`Battery Management System`) — Omniverse Buzzshock
-    - `motor-controller` (`4-Channel Motor Controller`) — Four Arms
+    - `actuator-controller` (`4-Channel Actuator Controller`) — Four Arms
     - `pid-robot` (`Self-Balancing Robot`) — XLR8
   - Auto-cycles projects while preserving elapsed dwell time across hover pauses; returning from a project page restores `bootState.lastProjectId` ([bootState.js](src/bootState.js)).
   - Top-left logo/name is non-clickable on Home; `About Me` ([AboutOverlay.jsx](src/components/AboutOverlay.jsx)) and `Resume` share matching styling.
@@ -25,7 +25,7 @@
 ### Project Detail Page ([ProjectDetail.jsx](src/pages/ProjectDetail.jsx))
 - **Editorial Layout:**
   - Top header with `Return home`, project title, description (`project.desc`), and single-line metadata bar (dot-separated tools without a `"Tools"` label + external links/docs/GitHub).
-  - **Unified Showcase Stage:** `PcbCadViewer` (`cad: true` projects: `buck-converter`, `battery-pack-boards`) and `ProjectGallery` (`motor-controller`, `pid-robot`) share the exact same container dimensions (`h-[25rem] sm:h-[31rem] md:h-[35rem]`, `rounded-xl border border-white/[0.09]`).
+  - **Unified Showcase Stage:** `PcbCadViewer` (`cad: true` projects: `buck-converter`, `battery-pack-boards`) and `ProjectGallery` (`actuator-controller`, `pid-robot`) share the exact same container dimensions (`h-[25rem] sm:h-[31rem] md:h-[35rem]`, `rounded-xl border border-white/[0.09]`).
   - **Sections (in order):**
     1. **Technical Highlights** — Hairline-divided rows (`17.5rem` left title column + right prose).
     2. **Design Choices** — Matching row format; `chose` subtitle removed and `why` + `tradeoff`/`tradeoffs` combined into one continuous paragraph. (Original writing in [content.js](src/data/content.js) preserved verbatim.)
@@ -63,6 +63,6 @@
 
 ## 4. Guardrails & Constraints for Future Sessions
 - **Do not uncomment** archived projects (`electric-longboard`, `hud`, `imu-tracker`, `drivetrain`) or commented-out photos/links in [src/data/content.js](src/data/content.js).
-- **Do not add** the CAD viewer to `motor-controller` (confidential work project) or `pid-robot`.
+- **Do not add** the CAD viewer to `actuator-controller` (confidential work project) or `pid-robot`.
 - **Do not rewrite** the user's `decisions` or `highlights` copy in [src/data/content.js](src/data/content.js) unless explicitly asked.
 - **Keep PCB Layout filters restricted** to signal layers only (no overlays, keep-out checkbox, multi-layer checkbox, or polygon toggles).

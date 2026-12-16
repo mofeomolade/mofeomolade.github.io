@@ -51,9 +51,9 @@ export const languages = [
  */
 export const gallery = [
   { src: '/PCB_Bringup.jpg', alt: 'Soldering a PCB at the lab bench', caption: 'PCB bring-up', pos: '35% 60%' },
-  //{ src: '/motor_controller_top.jpg', alt: 'Custom 4-channel motor controller PCB', caption: 'Motor controller PCB' },
-  //{ src: '/motor_controller_testing1.jpg', alt: 'Motor controller on the test bench', caption: 'Hardware testing' },
-  { src: '/motor_controller_testing2.jpg', alt: 'Motor controller test setup', caption: 'Bench setup' },
+  //{ src: '/motor_controller_top.jpg', alt: 'Custom 4-channel actuator controller PCB', caption: 'Actuator controller PCB' },
+  //{ src: '/motor_controller_testing1.jpg', alt: 'Actuator controller on the test bench', caption: 'Hardware testing' },
+  { src: '/actuator_controller_testing2.jpg', alt: 'Actuator controller test setup', caption: 'Bench setup' },
   { src: '/Robot_Testing.jpg', alt: 'Testing electronics on a robot with a multimeter', caption: 'Robot testing', pos: '60% 50%' },
   { src: '/HUD-driver-view.jpg', alt: 'Car HUD speedometer on the dashboard', caption: 'Car HUD speedometer' },
   { src: '/mini-rover-prototype.jpg', alt: 'Mini rover powertrain prototype', caption: 'Rover powertrain prototype' },
@@ -185,13 +185,13 @@ export const projects = [
     ],
   },
   {
-    id: 'motor-controller',
-    title: '4-Channel Motor Controller',
-    heading: '4-Channel Motor Controller',
-    desc: '150 W multichannel motor controller with CAN communication and Hall Effect sensing',
+    id: 'actuator-controller',
+    title: '4-Channel Actuator Controller',
+    heading: '4-Channel Actuator Controller',
+    desc: '150 W multichannel actuator controller with CAN communication and Hall Effect sensing',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     model: {
-      src: '/models/motor-controller.hbin',
+      src: '/models/actuator-controller.hbin',
       motion: 'top-showcase',
       offsetY: 0.14,
     },
@@ -213,7 +213,7 @@ export const projects = [
       },
     ],
     highlights: [
-      ['System Architecture', 'Owned the complete design lifecycle of a 4-channel motor controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control.'],
+      ['System Architecture', 'Owned the complete design lifecycle of a 4-channel actuator controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control.'],
       ['MCU & Telemetry', 'Architected system around the Teensy 4.1 600 MHz ARM Cortex-M7 to support multi-channel PWM generation, real-time Hall-effect decoding, and CAN telemetry speeds of up to 1Mbit/s.'],
       ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
       ['Hardware Validation', 'Performed extensive hardware debugging to resolve buck converter faults, validating frequency responses using an oscilloscope to optimize passive component sizing and prevent underdamping. Also used oscilloscope to verify MAX33040E CAN bus transceiver signal integrity.'],
@@ -226,13 +226,13 @@ export const projects = [
       //['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
     ],
     gallery: [
-      //{ src: '/motor_controller_top.jpg', caption: 'PCB top view', alt: 'Motor Controller Top View', type: 'photo', cover: true },
-      //{ src: '/motor_controller_bottom.jpg', caption: 'PCB bottom view', alt: 'Motor Controller Bottom View', type: 'photo', cover: true },
-      //{ src: '/updated-motor-driver-module-layout.png', caption: 'PCB layout', alt: 'Motor Driver Layout', type: 'photo', wide: true },
-      //{ src: '/motor-driver-module-schematic.png', alt: 'Motor Driver Module Schematic', type: 'photo', wide: true },
-      //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Motor Driver H-Bridge Schematic', type: 'photo', cover: true },
-      //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Motor Controller Testing Setup 1', type: 'photo', cover: true },
-      { src: '/motor_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Motor Controller Testing Setup', type: 'photo', cover: true },
+      //{ src: '/motor_controller_top.jpg', caption: 'PCB top view', alt: 'Actuator Controller Top View', type: 'photo', cover: true },
+      //{ src: '/motor_controller_bottom.jpg', caption: 'PCB bottom view', alt: 'Actuator Controller Bottom View', type: 'photo', cover: true },
+      //{ src: '/updated-motor-driver-module-layout.png', caption: 'PCB layout', alt: 'Actuator Controller Layout', type: 'photo', wide: true },
+      //{ src: '/motor-driver-module-schematic.png', alt: 'Actuator Controller Module Schematic', type: 'photo', wide: true },
+      //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Actuator Controller H-Bridge Schematic', type: 'photo', cover: true },
+      //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Actuator Controller Testing Setup 1', type: 'photo', cover: true },
+      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
     ],
   },
   {
