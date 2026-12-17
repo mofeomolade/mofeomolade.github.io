@@ -75,8 +75,16 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const viewRef = useRef({ scale: 1, tx: 0, ty: 0 });
+  const fitScaleRef = useRef(1);
   const dragRef = useRef({ active: false, x: 0, y: 0, pointers: new Map(), pinchDist: 0 });
   const rafRef = useRef(0);
+
+  const syncTouchAction = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const zoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
+    el.style.touchAction = zoomed ? 'none' : 'pan-y';
+  }, []);
 
   // Memoize layer-indexed primitives & colors once per board so pan/zoom frames do zero allocations
   const indexed = useMemo(() => {
@@ -115,10 +123,10 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
   const render = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !pcb || !indexed) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
     const cssW = canvas.clientWidth;
     const cssH = canvas.clientHeight;
     if (cssW <= 0 || cssH <= 0) return;
@@ -131,9 +139,18 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Clean dark engineering backdrop
-    ctx.fillStyle = '#070a0f';
+    // Elevated slate CAD viewport backdrop that separates cleanly from the dark page void
+    ctx.fillStyle = '#0c121b';
     ctx.fillRect(0, 0, cssW, cssH);
+
+    // Subtle CAD dot-matrix grid for visual boundary cues even at low mobile brightness
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.075)';
+    const gridPitch = 28;
+    for (let gx = gridPitch * 0.5; gx < cssW; gx += gridPitch) {
+      for (let gy = gridPitch * 0.5; gy < cssH; gy += gridPitch) {
+        ctx.fillRect(gx, gy, 1.15, 1.15);
+      }
+    }
 
     const { scale, tx, ty } = viewRef.current;
     const { minX, minY, maxX, maxY } = pcb.bounds;
@@ -348,13 +365,15 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     const availW = Math.max(cssW - padX * 2, 120);
     const availH = Math.max(cssH - padY * 2, 120);
     const s = Math.min(availW / bw, availH / bh) * 0.9;
+    fitScaleRef.current = s;
     viewRef.current = {
       scale: s,
       tx: (cssW - bw * s) * 0.5,
       ty: (cssH - bh * s) * 0.5,
     };
+    syncTouchAction();
     render();
-  }, [pcb, render]);
+  }, [pcb, render, syncTouchAction]);
 
   const zoomAt = useCallback(
     (factor, clientX, clientY) => {
@@ -369,9 +388,10 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       v.tx = px - (px - v.tx) * ratio;
       v.ty = py - (py - v.ty) * ratio;
       v.scale = nextScale;
+      syncTouchAction();
       scheduleRender();
     },
-    [scheduleRender]
+    [scheduleRender, syncTouchAction]
   );
 
   useImperativeHandle(
@@ -409,19 +429,43 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       e.preventDefault();
       zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
     };
+    // Prevent native browser page-zoom on 2-finger pinch so pinch always zooms the board
+    const onTouchStart = (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+    };
   }, [zoomAt]);
 
   const onPointerDown = (e) => {
     const d = dragRef.current;
-    e.currentTarget.setPointerCapture(e.pointerId);
     d.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const isTouch = e.pointerType === 'touch';
+    const isZoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
+
     if (d.pointers.size === 1) {
+      // Allow single-finger vertical page scroll on mobile while at default fit zoom
+      if (isTouch && !isZoomed) {
+        d.active = false;
+        return;
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
       d.active = true;
       d.x = e.clientX;
       d.y = e.clientY;
     } else if (d.pointers.size === 2) {
+      if (containerRef.current) containerRef.current.style.touchAction = 'none';
+      for (const pid of d.pointers.keys()) {
+        try {
+          e.currentTarget.setPointerCapture(pid);
+        } catch {
+          // ignore if pointer already ended
+        }
+      }
       const [a, b] = [...d.pointers.values()];
       d.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
       d.x = (a.x + b.x) * 0.5;
@@ -460,18 +504,20 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     const d = dragRef.current;
     d.pointers.delete(e.pointerId);
     if (d.pointers.size < 2) d.pinchDist = 0;
+    const isZoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
     if (d.pointers.size === 1) {
       const [rem] = [...d.pointers.values()];
-      d.active = true;
+      d.active = e.pointerType !== 'touch' || isZoomed;
       d.x = rem.x;
       d.y = rem.y;
     } else if (d.pointers.size === 0) {
       d.active = false;
+      syncTouchAction();
     }
   };
 
   return (
-    <div ref={containerRef} className="w-full h-full relative touch-none select-none">
+    <div ref={containerRef} className="w-full h-full relative touch-pan-y select-none">
       <canvas
         ref={canvasRef}
         onPointerDown={onPointerDown}

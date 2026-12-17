@@ -53,6 +53,7 @@ export default function Starfield() {
       ctx.clearRect(0, 0, width, height);
       const sec = t * 0.001;
 
+      // Batch by constant fillStyle + globalAlpha to avoid ~2,500 rgba() string allocations/sec
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         if (!reducedMotion) {
@@ -67,24 +68,27 @@ export default function Starfield() {
         const twinkle = reducedMotion ? 1 : 0.72 + 0.28 * Math.sin(sec * s.speed + s.phase);
         const alpha = s.baseAlpha * twinkle;
 
-        ctx.fillStyle = s.emerald
-          ? `rgba(92, 255, 122, ${alpha * 0.78})`
-          : `rgba(236, 242, 248, ${alpha})`;
+        ctx.fillStyle = s.emerald ? '#5cff7a' : '#ecf2f8';
+        ctx.globalAlpha = s.emerald ? alpha * 0.78 : alpha;
 
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (s.r < 0.85) {
+          const d = s.r * 2;
+          ctx.fillRect(s.x - s.r, s.y - s.r, d, d);
+        } else {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         if (s.bright) {
-          const haloAlpha = alpha * (s.emerald ? 0.16 : 0.12);
-          ctx.fillStyle = s.emerald
-            ? `rgba(92, 255, 122, ${haloAlpha})`
-            : `rgba(220, 232, 245, ${haloAlpha})`;
+          ctx.fillStyle = s.emerald ? '#5cff7a' : '#dce8f5';
+          ctx.globalAlpha = alpha * (s.emerald ? 0.16 : 0.12);
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+      ctx.globalAlpha = 1;
     };
 
     const resize = () => {
@@ -102,7 +106,7 @@ export default function Starfield() {
 
     const loop = (t) => {
       rafId = requestAnimationFrame(loop);
-      if (t - lastDraw < FRAME_MS) return;
+      if (t - lastDraw < FRAME_MS || document.body.style.overflow === 'hidden') return;
       lastDraw = t;
       draw(t);
     };

@@ -26,28 +26,7 @@ async function gunzip(arrayBuffer) {
   return new Response(stream).arrayBuffer();
 }
 
-function decodeHbin(raw) {
-  const view = new DataView(raw);
-  if (view.getUint32(0, true) !== 0x484d5348) {
-    throw new Error('Invalid .hbin header');
-  }
-
-  const vertCount = view.getUint32(8, true);
-  const indexCount = view.getUint32(12, true);
-  const edgeVertCount = view.getUint32(16, true);
-  const indexBytes = view.getUint32(20, true);
-  const minX = view.getFloat32(24, true);
-  const minY = view.getFloat32(28, true);
-  const minZ = view.getFloat32(32, true);
-  const maxX = view.getFloat32(36, true);
-  const maxY = view.getFloat32(40, true);
-  const maxZ = view.getFloat32(44, true);
-
-  const spanX = Math.max(1e-5, maxX - minX);
-  const spanY = Math.max(1e-5, maxY - minY);
-  const spanZ = Math.max(1e-5, maxZ - minZ);
-
-  let off = 48;
+function readMeshPart(raw, off, vertCount, indexCount, edgeVertCount, indexBytes, minX, minY, minZ, spanX, spanY, spanZ) {
   const qPos = new Int16Array(raw, off, vertCount * 3);
   off += pad4(qPos.byteLength);
 
@@ -61,6 +40,7 @@ function decodeHbin(raw) {
   off += pad4(indices.byteLength);
 
   const qEdge = new Int16Array(raw, off, edgeVertCount * 3);
+  off += pad4(qEdge.byteLength);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -79,7 +59,85 @@ function decodeHbin(raw) {
     new THREE.BufferAttribute(dequantizePositions(qEdge, minX, minY, minZ, spanX, spanY, spanZ), 3)
   );
 
-  return { geometry, edges };
+  return { geometry, edges, nextOff: off };
+}
+
+function decodeHbin(raw) {
+  const view = new DataView(raw);
+  if (view.getUint32(0, true) !== 0x484d5348) {
+    throw new Error('Invalid .hbin header');
+  }
+
+  const version = view.getUint32(4, true);
+  const vertCount = view.getUint32(8, true);
+  const indexCount = view.getUint32(12, true);
+  const edgeVertCount = view.getUint32(16, true);
+  const indexBytes = view.getUint32(20, true);
+  const minX = view.getFloat32(24, true);
+  const minY = view.getFloat32(28, true);
+  const minZ = view.getFloat32(32, true);
+  const maxX = view.getFloat32(36, true);
+  const maxY = view.getFloat32(40, true);
+  const maxZ = view.getFloat32(44, true);
+
+  const spanX = Math.max(1e-5, maxX - minX);
+  const spanY = Math.max(1e-5, maxY - minY);
+  const spanZ = Math.max(1e-5, maxZ - minZ);
+
+  const headerBytes = version >= 2 ? 80 : 48;
+  const primary = readMeshPart(
+    raw,
+    headerBytes,
+    vertCount,
+    indexCount,
+    edgeVertCount,
+    indexBytes,
+    minX,
+    minY,
+    minZ,
+    spanX,
+    spanY,
+    spanZ
+  );
+
+  if (version >= 2) {
+    const movVertCount = view.getUint32(48, true);
+    const movIndexCount = view.getUint32(52, true);
+    const movEdgeVertCount = view.getUint32(56, true);
+    const movIndexBytes = view.getUint32(60, true);
+    const stroke = [
+      view.getFloat32(64, true),
+      view.getFloat32(68, true),
+      view.getFloat32(72, true),
+    ];
+
+    const mov = readMeshPart(
+      raw,
+      primary.nextOff,
+      movVertCount,
+      movIndexCount,
+      movEdgeVertCount,
+      movIndexBytes,
+      minX,
+      minY,
+      minZ,
+      spanX,
+      spanY,
+      spanZ
+    );
+
+    return {
+      geometry: primary.geometry,
+      edges: primary.edges,
+      moving: {
+        geometry: mov.geometry,
+        edges: mov.edges,
+        stroke,
+      },
+    };
+  }
+
+  return { geometry: primary.geometry, edges: primary.edges };
 }
 
 /**

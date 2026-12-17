@@ -7,7 +7,7 @@
     "dev": "vite",
     "optimize-models": "node scripts/optimize-models.mjs",
     "build-cad": "node scripts/build-cad.mjs",
-    "build": "vite build && node -e \"const fs=require('node:fs');fs.copyFileSync('dist/index.html','dist/404.html');fs.rmSync('dist/cad',{recursive:true,force:true})\"",
+    "build": "vite build && node -e \"const fs=require('node:fs'),p=require('node:path');fs.copyFileSync('dist/index.html','dist/404.html');fs.rmSync('dist/cad',{recursive:true,force:true});for(const f of fs.readdirSync('dist'))if(/\\.stl$/i.test(f))fs.rmSync(p.join('dist',f),{force:true})\"",
     "deploy": "npm run build && gh-pages -d dist",
     "lint": "eslint .",
     "preview": "vite preview"

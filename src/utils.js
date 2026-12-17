@@ -15,4 +15,5 @@ export function preloadImage(src) {
 
 // Route chunk loaders shared by React.lazy() and hover/focus prefetching
 export const loadProjectDetail = () => import('./pages/ProjectDetail');
+export const loadPcbCadViewer = () => import('./components/cad/PcbCadViewer');
 export const loadNotFound = () => import('./pages/NotFound');

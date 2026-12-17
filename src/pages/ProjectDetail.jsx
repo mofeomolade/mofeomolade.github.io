@@ -1,12 +1,14 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, lazy, Suspense, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { bootState } from '../bootState';
 import { ArrowLeftIcon, ArrowUpRightIcon } from '../components/icons';
 import ProjectGallery from '../components/ProjectGallery';
-import PcbCadViewer from '../components/cad/PcbCadViewer';
 import { getProject } from '../data/content';
 import NotFound from './NotFound';
 import { useDocumentTitle, useTransformNavigate } from '../hooks';
+import { loadPcbCadViewer } from '../utils';
+
+const PcbCadViewer = lazy(loadPcbCadViewer);
 
 const linkRank = (label, url) => {
   if (/video/i.test(label)) return 0;
@@ -119,7 +121,20 @@ export default function ProjectDetail() {
       {(hasCad || hasGallery) && (
         <div className="mb-14 md:mb-16">
           {hasCad ? (
-            <PcbCadViewer key={project.id} projectId={project.id} title={project.title} />
+            <Suspense
+              fallback={
+                <div
+                  className="rounded-xl border border-white/[0.16] bg-[#0c121b] h-[25rem] sm:h-[31rem] md:h-[35rem] flex items-center justify-center"
+                  aria-busy="true"
+                >
+                  <span className="font-mono text-xs tracking-[0.18em] uppercase text-[#4ade80]">
+                    Loading PCB viewer…
+                  </span>
+                </div>
+              }
+            >
+              <PcbCadViewer key={project.id} projectId={project.id} title={project.title} />
+            </Suspense>
           ) : (
             <ProjectGallery key={project.id} items={project.gallery} title={project.title} />
           )}

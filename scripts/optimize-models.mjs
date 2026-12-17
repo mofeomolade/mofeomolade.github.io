@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { buildActuatorControllerHologram } from './actuator-controller-hologram.mjs';
+import { buildLinearActuatorHologram } from './linear-actuator-hologram.mjs';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'public', 'models');
@@ -36,6 +37,14 @@ const MODELS = [
     weldCell: 0.004,
     normalBuckets: 2,
     minEdgeLen: 0.015,
+  },
+  {
+    id: 'linear-actuator',
+    proceduralAnimated: buildLinearActuatorHologram,
+    scale: 1.08,
+    weldCell: 0.0035,
+    normalBuckets: 2,
+    minEdgeLen: 0.0115,
   },
   {
     id: 'pid-robot',
@@ -484,11 +493,170 @@ function packHbin(welded, edgeFloatPos) {
   return zlib.gzipSync(Buffer.from(raw), { level: 9 });
 }
 
+function packHbinV2(staticWelded, staticEdgePos, movWelded, movEdgePos, normStroke) {
+  const sVertCount = staticWelded.positions.length / 3;
+  const sIndexCount = staticWelded.indices.length;
+  const sEdgeCount = staticEdgePos.length / 3;
+  const sIndexBytes = sVertCount <= 65535 ? 2 : 4;
+
+  const mVertCount = movWelded.positions.length / 3;
+  const mIndexCount = movWelded.indices.length;
+  const mEdgeCount = movEdgePos.length / 3;
+  const mIndexBytes = mVertCount <= 65535 ? 2 : 4;
+
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const arr of [staticWelded.positions, staticEdgePos, movWelded.positions, movEdgePos]) {
+    for (let i = 0; i < arr.length; i += 3) {
+      if (arr[i] < min[0]) min[0] = arr[i];
+      if (arr[i] > max[0]) max[0] = arr[i];
+      if (arr[i + 1] < min[1]) min[1] = arr[i + 1];
+      if (arr[i + 1] > max[1]) max[1] = arr[i + 1];
+      if (arr[i + 2] < min[2]) min[2] = arr[i + 2];
+      if (arr[i + 2] > max[2]) max[2] = arr[i + 2];
+    }
+  }
+  const span = [
+    Math.max(1e-5, max[0] - min[0]),
+    Math.max(1e-5, max[1] - min[1]),
+    Math.max(1e-5, max[2] - min[2]),
+  ];
+
+  const sQPos = quantizePositions(staticWelded.positions, min, span);
+  const sQEdge = quantizePositions(staticEdgePos, min, span);
+  const sIdxArr = sIndexBytes === 2 ? new Uint16Array(staticWelded.indices) : new Uint32Array(staticWelded.indices);
+
+  const mQPos = quantizePositions(movWelded.positions, min, span);
+  const mQEdge = quantizePositions(movEdgePos, min, span);
+  const mIdxArr = mIndexBytes === 2 ? new Uint16Array(movWelded.indices) : new Uint32Array(movWelded.indices);
+
+  const headerBytes = 80;
+  const chunks = [
+    new Uint8Array(sQPos.buffer),
+    staticWelded.colors,
+    new Uint8Array(sIdxArr.buffer),
+    new Uint8Array(sQEdge.buffer),
+    new Uint8Array(mQPos.buffer),
+    movWelded.colors,
+    new Uint8Array(mIdxArr.buffer),
+    new Uint8Array(mQEdge.buffer),
+  ];
+  const totalBytes = headerBytes + chunks.reduce((sum, c) => sum + pad4(c.byteLength), 0);
+  const raw = new ArrayBuffer(totalBytes);
+  const view = new DataView(raw);
+
+  // Header v2
+  view.setUint32(0, 0x484d5348, true); // 'HMSH'
+  view.setUint32(4, 2, true);          // version 2 (static + moving part)
+  view.setUint32(8, sVertCount, true);
+  view.setUint32(12, sIndexCount, true);
+  view.setUint32(16, sEdgeCount, true);
+  view.setUint32(20, sIndexBytes, true);
+  view.setFloat32(24, min[0], true);
+  view.setFloat32(28, min[1], true);
+  view.setFloat32(32, min[2], true);
+  view.setFloat32(36, max[0], true);
+  view.setFloat32(40, max[1], true);
+  view.setFloat32(44, max[2], true);
+  view.setUint32(48, mVertCount, true);
+  view.setUint32(52, mIndexCount, true);
+  view.setUint32(56, mEdgeCount, true);
+  view.setUint32(60, mIndexBytes, true);
+  view.setFloat32(64, normStroke[0], true);
+  view.setFloat32(68, normStroke[1], true);
+  view.setFloat32(72, normStroke[2], true);
+  view.setUint32(76, 0, true);
+
+  const u8 = new Uint8Array(raw);
+  let off = headerBytes;
+  for (const chunk of chunks) {
+    u8.set(chunk, off);
+    off += pad4(chunk.byteLength);
+  }
+
+  return zlib.gzipSync(Buffer.from(raw), { level: 9 });
+}
+
+function extractFilteredEdges(geo, minEdgeLen) {
+  const edgeGeo = new THREE.EdgesGeometry(geo, 28);
+  const rawEdges = edgeGeo.getAttribute('position').array;
+  const minLenSq = (minEdgeLen || 0.015) ** 2;
+  const filteredEdges = [];
+  for (let i = 0; i < rawEdges.length; i += 6) {
+    const dx = rawEdges[i + 3] - rawEdges[i];
+    const dy = rawEdges[i + 4] - rawEdges[i + 1];
+    const dz = rawEdges[i + 5] - rawEdges[i + 2];
+    if (dx * dx + dy * dy + dz * dz >= minLenSq) {
+      filteredEdges.push(
+        rawEdges[i], rawEdges[i + 1], rawEdges[i + 2],
+        rawEdges[i + 3], rawEdges[i + 4], rawEdges[i + 5]
+      );
+    }
+  }
+  edgeGeo.dispose();
+  return new Float32Array(filteredEdges);
+}
+
 const loader = new STLLoader();
 let totalBefore = 0;
 let totalAfter = 0;
 
 for (const cfg of MODELS) {
+  if (cfg.proceduralAnimated) {
+    const { staticGeo, movingGeo, stroke } = cfg.proceduralAnimated();
+    const srcBytes =
+      staticGeo.getAttribute('position').array.byteLength +
+      movingGeo.getAttribute('position').array.byteLength;
+    totalBefore += srcBytes;
+
+    // Normalize both parts together using the full-extension swept bounding box
+    staticGeo.computeBoundingBox();
+    movingGeo.computeBoundingBox();
+    const fullBox = staticGeo.boundingBox.clone();
+    fullBox.union(movingGeo.boundingBox);
+    const extendedMovBox = movingGeo.boundingBox.clone();
+    extendedMovBox.translate(new THREE.Vector3(stroke[0], stroke[1], stroke[2]));
+    fullBox.union(extendedMovBox);
+
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    fullBox.getCenter(center);
+    fullBox.getSize(size);
+
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const s = (3.05 * (cfg.scale || 1)) / maxDim;
+
+    staticGeo.translate(-center.x, -center.y, -center.z);
+    staticGeo.scale(s, s, s);
+    movingGeo.translate(-center.x, -center.y, -center.z);
+    movingGeo.scale(s, s, s);
+
+    const normStroke = [stroke[0] * s, stroke[1] * s, stroke[2] * s];
+
+    const staticEdges = extractFilteredEdges(staticGeo, cfg.minEdgeLen);
+    const movingEdges = extractFilteredEdges(movingGeo, cfg.minEdgeLen);
+
+    const staticWelded = weldMesh(staticGeo, cfg.weldCell, cfg.normalBuckets);
+    const movingWelded = weldMesh(movingGeo, cfg.weldCell, cfg.normalBuckets);
+
+    const gz = packHbinV2(staticWelded, staticEdges, movingWelded, movingEdges, normStroke);
+    const outPath = path.join(OUT_DIR, `${cfg.id}.hbin`);
+    fs.writeFileSync(outPath, gz);
+    totalAfter += gz.length;
+
+    const totalVerts = (staticWelded.positions.length + movingWelded.positions.length) / 3;
+    const totalTris = (staticWelded.indices.length + movingWelded.indices.length) / 3;
+    const totalEdges = (staticEdges.length + movingEdges.length) / 6;
+    const pct = (100 - (gz.length / srcBytes) * 100).toFixed(1);
+    console.log(
+      `${cfg.id.padEnd(20)} | ${(srcBytes / 1024).toFixed(0).padStart(6)} KB -> ${(gz.length / 1024).toFixed(1).padStart(6)} KB (-${pct}%) | verts=${totalVerts} tris=${totalTris} edgeSegs=${totalEdges} (v2 animated)`
+    );
+
+    staticGeo.dispose();
+    movingGeo.dispose();
+    continue;
+  }
+
   let geo;
   let srcBytes = 0;
 

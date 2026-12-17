@@ -76,11 +76,11 @@ export function TransitionProvider({ children }) {
         const tSwap = setTimeout(() => {
           navigate(to);
           window.scrollTo({ top: 0, behavior: 'instant' });
-        }, 430);
+        }, 320);
 
         const tOpen = setTimeout(() => {
           setTransition((prev) => ({ ...prev, stage: 'opening' }));
-        }, 480);
+        }, 360);
 
         const tDone = setTimeout(() => {
           setTransition({
@@ -90,7 +90,7 @@ export function TransitionProvider({ children }) {
             hasCoreTarget: false,
           });
           busyRef.current = false;
-        }, 880);
+        }, 680);
 
         timersRef.current = [tSwap, tOpen, tDone];
         return;
@@ -115,7 +115,7 @@ export function TransitionProvider({ children }) {
       const tSwap = setTimeout(() => {
         navigate(to);
         window.scrollTo({ top: 0, behavior: 'instant' });
-      }, 340);
+      }, 260);
 
       const tOpen = setTimeout(() => {
         // Measure the live hologram core now that Home has mounted
@@ -129,7 +129,7 @@ export function TransitionProvider({ children }) {
           });
         });
         rafsRef.current.push(r3);
-      }, 390);
+      }, 300);
 
       const tDone = setTimeout(() => {
         setTransition({
@@ -139,7 +139,7 @@ export function TransitionProvider({ children }) {
           hasCoreTarget: false,
         });
         busyRef.current = false;
-      }, 940);
+      }, 720);
 
       timersRef.current = [tSwap, tOpen, tDone];
     },
@@ -168,7 +168,7 @@ export function TransitionProvider({ children }) {
           transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.06) rotate(0deg)',
           opacity: 1,
           transition:
-            'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out',
+            'transform 310ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out',
         };
       }
       // opening -> reveal project page
@@ -176,7 +176,7 @@ export function TransitionProvider({ children }) {
         transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.36) rotate(0deg)',
         opacity: 0,
         transition:
-          'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out',
+          'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
       };
     }
 
@@ -193,7 +193,7 @@ export function TransitionProvider({ children }) {
         transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.04) rotate(0deg)',
         opacity: 1,
         transition:
-          'transform 330ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
+          'transform 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out',
       };
     }
     // opening -> glide cleanly down & tilt directly into the hologram's Omnitrix core, fading out before unmount
@@ -202,13 +202,13 @@ export function TransitionProvider({ children }) {
           transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1) rotate(0deg)`,
           opacity: 0,
           transition:
-            'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out 180ms',
+            'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms ease-out 130ms',
         }
       : {
           transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(0.65) rotate(0deg)',
           opacity: 0,
           transition:
-            'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out',
+            'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
         };
   };
 

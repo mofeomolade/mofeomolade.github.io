@@ -115,24 +115,55 @@ export default function PcbCadViewer({ projectId, title }) {
         });
     }
 
-    // Quietly warm 3D chunk + binary STEP mesh right after initial 2D paint so clicking 3D is instant
+    // Quietly warm 3D chunk + binary STEP mesh during idle time on fast networks (skip on Data Saver / slow links)
     let t3d = 0;
-    if (manifest.has3d) {
-      t3d = setTimeout(() => {
+    let idleId = 0;
+    const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+    const allowBg3d =
+      manifest.has3d &&
+      !conn?.saveData &&
+      conn?.effectiveType !== '2g' &&
+      conn?.effectiveType !== 'slow-2g' &&
+      conn?.effectiveType !== '3g';
+
+    if (allowBg3d) {
+      const warm3d = () => {
+        if (!alive) return;
         loadStepViewer3D().catch(() => {});
         loadStepLoader()
           .then(({ loadColoredStepGeometry }) =>
             loadColoredStepGeometry(`/cad-baked/${projectId}/board3d.cbin.gz${cacheVer}`)
           )
           .catch(() => {});
-      }, 120);
+      };
+      t3d = setTimeout(() => {
+        if (!alive) return;
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+          idleId = window.requestIdleCallback(warm3d, { timeout: 2000 });
+        } else {
+          warm3d();
+        }
+      }, 350);
     }
 
     return () => {
       alive = false;
       clearTimeout(t3d);
+      if (idleId && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
     };
   }, [projectId, manifest, cacheVer]);
+
+  const warm3dImmediate = useCallback(() => {
+    if (!manifest?.has3d) return;
+    loadStepViewer3D().catch(() => {});
+    loadStepLoader()
+      .then(({ loadColoredStepGeometry }) =>
+        loadColoredStepGeometry(`/cad-baked/${projectId}/board3d.cbin.gz${cacheVer}`)
+      )
+      .catch(() => {});
+  }, [manifest?.has3d, projectId, cacheVer]);
 
   const tabs = useMemo(() => {
     if (!manifest) return [];
@@ -191,8 +222,8 @@ export default function PcbCadViewer({ projectId, title }) {
   // No CAD files compiled yet -> clean ready-to-drop shell
   if (!manifest || tabs.length === 0) {
     return (
-      <section className="rounded-xl border border-white/[0.09] bg-[#06090e] overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/[0.07] bg-[#0a0f15]">
+      <section className="rounded-xl border border-white/[0.16] bg-[#0c121b] shadow-[0_14px_40px_rgba(0,0,0,0.65)] overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/[0.11] bg-[#0f1620]">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.18em] text-neutral-400">
             <FileCode2 size={14} className="text-[#4ade80]" />
             <span>Interactive PCB Viewer</span>
@@ -240,16 +271,16 @@ export default function PcbCadViewer({ projectId, title }) {
   return (
     <section
       aria-label={`${title} interactive PCB CAD viewer`}
-      className="rounded-xl border border-white/[0.09] bg-[#06090e] overflow-hidden flex flex-col h-[25rem] sm:h-[31rem] md:h-[35rem]"
+      className="rounded-xl border border-white/[0.16] bg-[#0c121b] shadow-[0_14px_40px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col h-[25rem] sm:h-[31rem] md:h-[35rem]"
     >
       {/* Top viewer toolbar: tabs left on mobile / centered on desktop + right ZoomIn/ZoomOut/Reset */}
-      <div className="relative z-20 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 border-b border-white/[0.07] bg-[#0a0f15] shrink-0">
+      <div className="relative z-20 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 border-b border-white/[0.11] bg-[#0f1620] shrink-0">
         <div className="hidden sm:block sm:flex-1" />
 
         <div
           role="tablist"
           aria-label="CAD view mode"
-          className="flex items-center gap-0.5 rounded-lg bg-[#05080c] border border-white/[0.08] p-0.5 shrink-0"
+          className="flex items-center gap-0.5 rounded-lg bg-[#070b11] border border-white/[0.11] p-0.5 shrink-0"
         >
           {tabs.map((t) => {
             const active = tab === t.id;
@@ -260,10 +291,12 @@ export default function PcbCadViewer({ projectId, title }) {
                 type="button"
                 aria-selected={active}
                 onClick={() => selectTab(t.id)}
+                onPointerEnter={t.id === '3d' ? warm3dImmediate : undefined}
+                onFocus={t.id === '3d' ? warm3dImmediate : undefined}
                 className={`px-2.5 sm:px-3.5 py-1 rounded-md font-mono text-[11px] tracking-wider transition-colors cursor-pointer border-none ${
                   active
-                    ? 'bg-[#4ade80]/18 text-[#86efac] font-semibold'
-                    : 'bg-transparent text-neutral-400 hover:text-white'
+                    ? 'bg-[#4ade80]/22 text-[#a7f3d0] font-semibold'
+                    : 'bg-transparent text-neutral-300 hover:text-white'
                 }`}
               >
                 {t.label}
@@ -279,7 +312,7 @@ export default function PcbCadViewer({ projectId, title }) {
             onClick={() => getActiveRef().current?.zoomIn?.()}
             aria-label="Zoom in"
             title="Zoom in"
-            className="p-1.5 rounded-md bg-transparent hover:bg-white/[0.07] text-neutral-400 hover:text-white border-none cursor-pointer transition-colors"
+            className="p-1.5 rounded-md bg-transparent hover:bg-white/[0.1] text-neutral-300 hover:text-white border-none cursor-pointer transition-colors"
           >
             <ZoomIn size={15} />
           </button>
@@ -288,14 +321,14 @@ export default function PcbCadViewer({ projectId, title }) {
             onClick={() => getActiveRef().current?.zoomOut?.()}
             aria-label="Zoom out"
             title="Zoom out"
-            className="p-1.5 rounded-md bg-transparent hover:bg-white/[0.07] text-neutral-400 hover:text-white border-none cursor-pointer transition-colors"
+            className="p-1.5 rounded-md bg-transparent hover:bg-white/[0.1] text-neutral-300 hover:text-white border-none cursor-pointer transition-colors"
           >
             <ZoomOut size={15} />
           </button>
           <button
             type="button"
             onClick={resetCurrentView}
-            className="px-2 py-1 rounded-md bg-transparent hover:bg-white/[0.07] font-mono text-[11px] tracking-wide text-neutral-400 hover:text-white border-none cursor-pointer transition-colors"
+            className="px-2 py-1 rounded-md bg-transparent hover:bg-white/[0.1] font-mono text-[11px] tracking-wide text-neutral-300 hover:text-white border-none cursor-pointer transition-colors"
           >
             Reset
           </button>
@@ -303,7 +336,7 @@ export default function PcbCadViewer({ projectId, title }) {
       </div>
 
       {/* Main Viewport Canvas Area — mounted tabs stay alive for 0ms instant switching */}
-      <div className="relative flex-1 min-h-0 overflow-hidden bg-[#070a0f]">
+      <div className="relative flex-1 min-h-0 overflow-hidden bg-[#0c121b]">
         {/* PCB 2D LAYOUT LAYER */}
         {manifest.hasPcb && (
           <div
@@ -374,7 +407,7 @@ export default function PcbCadViewer({ projectId, title }) {
 
       {/* Unified Altium-style Bottom Control Strip (centered on mobile, left-aligned on desktop) */}
       {tab === 'pcb' && pcbLayers.length > 0 && (
-        <div className="border-t border-white/[0.07] bg-[#0a0f15] px-2.5 sm:px-3 py-2 shrink-0 flex items-center overflow-x-auto no-scrollbar">
+        <div className="border-t border-white/[0.11] bg-[#0f1620] px-2.5 sm:px-3 py-2 shrink-0 flex items-center overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1.5 mx-auto sm:mx-0">
             {pcbLayers.map((layer) => {
               const checked = visibleLayers[layer.id] !== false;
@@ -410,7 +443,7 @@ export default function PcbCadViewer({ projectId, title }) {
       )}
 
       {tab === 'sch' && showSheetsBar && (
-        <div className="border-t border-white/[0.07] bg-[#0a0f15] px-2.5 sm:px-3 py-2 shrink-0 flex items-center gap-2">
+        <div className="border-t border-white/[0.11] bg-[#0f1620] px-2.5 sm:px-3 py-2 shrink-0 flex items-center gap-2">
           {stripScroll.overflow && (
             <div className="flex items-center shrink-0 rounded-md border border-white/[0.1] bg-[#05080c] overflow-hidden divide-x divide-white/[0.1]">
               <button
@@ -469,7 +502,7 @@ export default function PcbCadViewer({ projectId, title }) {
       )}
 
       {tab === '3d' && manifest.has3d && (
-        <div className="border-t border-white/[0.07] bg-[#0a0f15] px-2.5 sm:px-3 py-2 shrink-0 flex items-center">
+        <div className="border-t border-white/[0.11] bg-[#0f1620] px-2.5 sm:px-3 py-2 shrink-0 flex items-center">
           <div className="flex items-center gap-1.5 mx-auto sm:mx-0">
             {view3dOptions.map(([id, label]) => {
               const active = view3d === id;

@@ -191,9 +191,13 @@ export const projects = [
     desc: '150 W multichannel actuator controller with CAN communication and Hall Effect sensing',
     tech: ['Teensy 4.1', 'Altium', 'C/C++'],
     model: {
-      src: '/models/actuator-controller.hbin',
-      motion: 'top-showcase',
-      offsetY: 0.14,
+      src: '/models/linear-actuator.hbin',
+      motion: 'actuator',
+      offsetY: 0.12,
+      // Saved PCB hologram (swap back anytime):
+      // src: '/models/actuator-controller.hbin',
+      // motion: 'top-showcase',
+      // offsetY: 0.14,
     },
     decisions: [
       {

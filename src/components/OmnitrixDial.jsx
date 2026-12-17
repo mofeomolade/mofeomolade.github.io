@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { OmnitrixIcon } from './icons';
 import { bootState } from '../bootState';
 import { useTransformNavigate } from '../hooks';
-import { loadProjectDetail, preloadImage } from '../utils';
+import { loadPcbCadViewer, loadProjectDetail, preloadImage } from '../utils';
 import { prefetchCadProject } from './cad/cadLoader';
 
 // Lazy-load Three.js + PcbHologram so initial First Paint downloads zero WebGL bundle!
@@ -204,7 +204,9 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const dwellMs =
-      activeProject?.model?.motion === 'dual-sided'
+      activeProject?.model?.motion === 'actuator'
+        ? 4000
+        : activeProject?.model?.motion === 'dual-sided'
         ? 4200
         : activeProject?.model?.motion === 'turntable'
         ? 3800
@@ -229,20 +231,49 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     }
   }, [bootPhase, onBootStateChange]);
 
-  // Warm ProjectDetail chunk + tiny 2D CAD payloads immediately during boot so first click is 0ms instant
+  // Defer ProjectDetail + 2D CAD prefetching until AFTER boot finishes so initial hologram
+  // load gets 100% of network & main-thread priority (respects Data Saver / slow connections).
   useEffect(() => {
-    const t = setTimeout(() => {
+    if (bootPhase !== 'ready') return;
+    const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+      return;
+    }
+    let cancelled = false;
+    let idleId = 0;
+    const warm = () => {
+      if (cancelled) return;
       loadProjectDetail().catch(() => {});
+      let hasCad = false;
       for (const p of projects) {
-        if (p.cad) prefetchCadProject(p.id, { includeSch: true });
+        if (p.cad) {
+          hasCad = true;
+          prefetchCadProject(p.id, { includeSch: true });
+        }
       }
-    }, 150);
-    return () => clearTimeout(t);
-  }, [projects]);
+      if (hasCad) loadPcbCadViewer().catch(() => {});
+    };
+    const t = setTimeout(() => {
+      if (cancelled) return;
+      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(warm, { timeout: 2000 });
+      } else {
+        warm();
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      if (idleId && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+    };
+  }, [bootPhase, projects]);
 
   const prefetchActive = useCallback(() => {
     loadProjectDetail();
     if (activeProject?.cad) {
+      loadPcbCadViewer().catch(() => {});
       prefetchCadProject(activeProject.id, { includeSch: true });
     } else if (activeProject?.gallery?.[0]?.src) {
       preloadImage(activeProject.gallery[0].src);
@@ -255,6 +286,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
       finishBootImmediately();
       loadProjectDetail();
       if (project?.cad) {
+        loadPcbCadViewer().catch(() => {});
         prefetchCadProject(project.id, { includeSch: true });
       } else if (project?.gallery?.[0]?.src) {
         preloadImage(project.gallery[0].src);
@@ -513,7 +545,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
         </div>
       </div>
 
-      {/* Strictly fixed-height project title + clear hologram click prompt */}
+      {/* Strictly fixed-height project title + clean, readable hologram prompt */}
       <div
         className={`mt-1 sm:mt-2 w-full max-w-[30rem] h-[4.75rem] flex flex-col items-center justify-center text-center px-4 transition-all duration-500 ease-out ${
           isReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
@@ -523,7 +555,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
           {activeProject.title}
         </h1>
 
-        <p className="mt-2.5 font-mono text-[10px] tracking-[0.2em] uppercase text-neutral-500">
+        <p className="mt-2.5 font-mono text-[11px] sm:text-xs tracking-[0.18em] uppercase text-[#52ff6a]/85">
           Tap hologram to open
         </p>
       </div>

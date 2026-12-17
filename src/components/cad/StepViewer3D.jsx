@@ -96,9 +96,9 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.76;
@@ -132,10 +132,50 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
+    let isInteracting = false;
+    let settleFrames = 0;
+
+    const renderOnce = () => {
+      if (cancelled || !activeRef.current || document.hidden) return;
+      renderer.render(scene, camera);
+    };
+
+    const tick = () => {
+      if (cancelled || !activeRef.current || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      const changed = controls.update();
+      renderer.render(scene, camera);
+      if (isInteracting || changed || settleFrames > 0) {
+        if (!isInteracting && !changed) settleFrames--;
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const wakeLoop = (frames = 18) => {
+      if (cancelled || !activeRef.current || document.hidden) return;
+      settleFrames = Math.max(settleFrames, frames);
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
     const handleControlStart = () => {
+      isInteracting = true;
       onUserInteractRef.current?.();
+      wakeLoop(24);
+    };
+    const handleControlEnd = () => {
+      isInteracting = false;
+      wakeLoop(36);
+    };
+    const handleControlChange = () => {
+      if (!rafId) wakeLoop(2);
     };
     controls.addEventListener('start', handleControlStart);
+    controls.addEventListener('end', handleControlEnd);
+    controls.addEventListener('change', handleControlChange);
     ctrlRef.current = controls;
 
     let mesh = null;
@@ -163,7 +203,7 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
         envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
         scene.environment = envTex;
         scene.environmentIntensity = 0.32;
-        if (activeRef.current) renderer.render(scene, camera);
+        if (activeRef.current) renderOnce();
       }, 45);
     };
 
@@ -185,28 +225,23 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      if (activeRef.current) renderer.render(scene, camera);
+      renderOnce();
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
 
-    const animate = () => {
-      if (cancelled || !activeRef.current) {
-        rafId = 0;
-        return;
-      }
-      rafId = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
+    const onVisibility = () => {
+      if (!document.hidden && activeRef.current) renderOnce();
     };
+    document.addEventListener('visibilitychange', onVisibility);
 
     resumeRef.current = () => {
       if (cancelled) return;
       onResize();
-      if (!rafId) animate();
+      wakeLoop(4);
     };
 
-    if (activeRef.current) animate();
+    if (activeRef.current) wakeLoop(2);
 
     return () => {
       cancelled = true;
@@ -214,7 +249,10 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
       cancelAnimationFrame(rafId);
       clearTimeout(envTimer);
       ro.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       controls.removeEventListener('start', handleControlStart);
+      controls.removeEventListener('end', handleControlEnd);
+      controls.removeEventListener('change', handleControlChange);
       controls.dispose();
       envTex?.dispose();
       pmrem?.dispose();
@@ -233,7 +271,7 @@ const StepViewer3D = forwardRef(function StepViewer3D({ url, active = true, onUs
     <div
       className="w-full h-full relative select-none"
       style={{
-        background: 'radial-gradient(circle at 52% 45%, #131b27 0%, #090d13 58%, #05070b 100%)',
+        background: 'radial-gradient(circle at 52% 45%, #1c2839 0%, #111926 58%, #0b111b 100%)',
       }}
     >
       <div ref={mountRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing" />

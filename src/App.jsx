@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ArrowUpRightIcon, GithubIcon, LinkedinIcon, MailIcon, OmnitrixIcon } from './components/icons';
-import AboutOverlay from './components/AboutOverlay';
 import Starfield from './components/Starfield';
 import { TransitionProvider } from './components/TransitionProvider';
 import { bootState } from './bootState';
@@ -9,6 +8,8 @@ import { useDocumentTitle, useTransformNavigate } from './hooks';
 import { asset, loadNotFound, loadProjectDetail } from './utils';
 import Home from './pages/Home';
 
+const loadAboutOverlay = () => import('./components/AboutOverlay');
+const AboutOverlay = lazy(loadAboutOverlay);
 const ProjectDetail = lazy(loadProjectDetail);
 const NotFound = lazy(loadNotFound);
 
@@ -92,6 +93,8 @@ function AppShell() {
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
+              onPointerEnter={() => loadAboutOverlay().catch(() => {})}
+              onFocus={() => loadAboutOverlay().catch(() => {})}
               aria-haspopup="dialog"
               className="text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
             >
@@ -168,7 +171,11 @@ function AppShell() {
         </div>
       </footer>
 
-      {aboutOpen && <AboutOverlay onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <AboutOverlay onClose={() => setAboutOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -32,8 +32,8 @@ export default function ProjectGallery({ items }) {
         onFocus={prefetchNext}
         aria-haspopup="dialog"
         aria-label={`Open photo: ${cover.caption || cover.alt}`}
-        className={`group absolute inset-0 overflow-hidden rounded-xl border border-white/[0.09] hover:border-[#4ade80]/40 transition-colors cursor-pointer p-0 ${
-          cover.type === 'light' ? 'bg-neutral-200' : 'bg-[#06090e]'
+        className={`group absolute inset-0 overflow-hidden rounded-xl border border-white/[0.16] hover:border-[#4ade80]/50 shadow-[0_14px_40px_rgba(0,0,0,0.65)] transition-colors cursor-pointer p-0 ${
+          cover.type === 'light' ? 'bg-neutral-200' : 'bg-[#0c121b]'
         }`}
       >
         <SmoothImage

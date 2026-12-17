@@ -61,16 +61,24 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const viewRef = useRef({ scale: 1, tx: 0, ty: 0 });
+  const fitScaleRef = useRef(1);
   const dragRef = useRef({ active: false, x: 0, y: 0, pointers: new Map(), pinchDist: 0 });
   const rafRef = useRef(0);
+
+  const syncTouchAction = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const zoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
+    el.style.touchAction = zoomed ? 'none' : 'pan-y';
+  }, []);
 
   const render = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !sheet) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
     const cssW = canvas.clientWidth;
     const cssH = canvas.clientHeight;
     if (cssW <= 0 || cssH <= 0) return;
@@ -83,8 +91,8 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Dark obsidian desk backdrop
-    ctx.fillStyle = '#090d12';
+    // Distinct elevated slate desk backdrop
+    ctx.fillStyle = '#101824';
     ctx.fillRect(0, 0, cssW, cssH);
 
     const { scale, tx, ty } = viewRef.current;
@@ -654,13 +662,15 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
     const availW = Math.max(cssW - pad * 2, 160);
     const availH = Math.max(cssH - pad * 2, 160);
     const s = Math.min(availW / (sheet.width || 1500), availH / (sheet.height || 950));
+    fitScaleRef.current = s;
     viewRef.current = {
       scale: s,
       tx: pad + (availW - (sheet.width || 1500) * s) * 0.5,
       ty: pad + (availH - (sheet.height || 950) * s) * 0.5,
     };
+    syncTouchAction();
     render();
-  }, [sheet, render]);
+  }, [sheet, render, syncTouchAction]);
 
   const zoomAt = useCallback(
     (factor, clientX, clientY) => {
@@ -675,9 +685,10 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
       v.tx = px - (px - v.tx) * ratio;
       v.ty = py - (py - v.ty) * ratio;
       v.scale = nextScale;
+      syncTouchAction();
       scheduleRender();
     },
-    [scheduleRender]
+    [scheduleRender, syncTouchAction]
   );
 
   useImperativeHandle(
@@ -703,7 +714,7 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
     };
   }, [scheduleRender]);
 
-  // Non-passive wheel zoom so page doesn't scroll while zooming the schematic
+  // Non-passive wheel zoom & 2-finger pinch guard while letting 1-finger touch scroll the page at fit zoom
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
@@ -712,19 +723,41 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
       const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
       zoomAt(factor, e.clientX, e.clientY);
     };
+    const onTouchStart = (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+    };
   }, [zoomAt]);
 
   const onPointerDown = (e) => {
     const d = dragRef.current;
-    e.currentTarget.setPointerCapture(e.pointerId);
     d.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const isTouch = e.pointerType === 'touch';
+    const isZoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
+
     if (d.pointers.size === 1) {
+      if (isTouch && !isZoomed) {
+        d.active = false;
+        return;
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
       d.active = true;
       d.x = e.clientX;
       d.y = e.clientY;
     } else if (d.pointers.size === 2) {
+      if (containerRef.current) containerRef.current.style.touchAction = 'none';
+      for (const pid of d.pointers.keys()) {
+        try {
+          e.currentTarget.setPointerCapture(pid);
+        } catch {
+          // ignore if pointer already ended
+        }
+      }
       const [a, b] = [...d.pointers.values()];
       d.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
       d.x = (a.x + b.x) * 0.5;
@@ -763,18 +796,20 @@ const SchCanvas = forwardRef(function SchCanvas({ sheet }, ref) {
     const d = dragRef.current;
     d.pointers.delete(e.pointerId);
     if (d.pointers.size < 2) d.pinchDist = 0;
+    const isZoomed = viewRef.current.scale > fitScaleRef.current * 1.04;
     if (d.pointers.size === 1) {
       const [rem] = [...d.pointers.values()];
-      d.active = true;
+      d.active = e.pointerType !== 'touch' || isZoomed;
       d.x = rem.x;
       d.y = rem.y;
     } else if (d.pointers.size === 0) {
       d.active = false;
+      syncTouchAction();
     }
   };
 
   return (
-    <div ref={containerRef} className="w-full h-full relative touch-none select-none">
+    <div ref={containerRef} className="w-full h-full relative touch-pan-y select-none">
       <canvas
         ref={canvasRef}
         onPointerDown={onPointerDown}

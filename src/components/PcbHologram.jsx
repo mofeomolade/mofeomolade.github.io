@@ -6,8 +6,97 @@ import { loadBoardGeometry } from './stlCache';
  * Renders pre-baked .hbin 3D hardware models in Three.js as a high-clarity Omnitrix hologram.
  * - Uses single persistent WebGL context, 1.5x DPR cap, and pauses automatically when offscreen,
  *   hidden, or covered by a modal dialog.
- * - Tailored idle motion per project ('top-showcase', 'dual-sided', 'turntable').
+ * - Tailored idle motion per project ('top-showcase', 'dual-sided', 'turntable', 'actuator').
+ * - Supports version-2 multi-part .hbin holograms with synchronized moving sub-meshes.
  */
+/**
+ * Procedural servo-positioning timeline for the linear actuator.
+ * Moves between varied partial & full stroke targets with distance-scaled travel times
+ * and irregular dwell pauses (occasionally stepping twice in the same direction like
+ * closed-loop calibration), while remaining deterministic so cycling away and back
+ * resumes at the exact in-progress move or hold.
+ */
+const ACTUATOR_TIMELINE = (() => {
+  let seed = 0x51a7c2d9;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const segments = [];
+  const startPos = 0.08;
+  let pos = startPos;
+  let time = 0;
+
+  const pushMove = (nextPos, holdDur) => {
+    const dist = Math.abs(nextPos - pos);
+    const moveDur = 0.28 + dist * 0.85 + rand() * 0.16;
+    segments.push({
+      startTime: time,
+      moveEnd: time + moveDur,
+      endTime: time + moveDur + holdDur,
+      from: pos,
+      to: nextPos,
+    });
+    time += moveDur + holdDur;
+    pos = nextPos;
+  };
+
+  // Opening move is an immediately clear partial extension, followed by varied setpoints
+  pushMove(0.76, 0.28);
+
+  let preferExtend = false;
+  for (let i = 0; i < 30; i++) {
+    // Mostly alternate direction, occasionally step twice in the same direction
+    if (rand() < 0.24 && ((preferExtend && pos < 0.62) || (!preferExtend && pos > 0.38))) {
+      // keep same direction for a multi-step move
+    } else {
+      preferExtend = pos < 0.25 ? true : pos > 0.75 ? false : !preferExtend;
+    }
+
+    let nextPos;
+    if (preferExtend) {
+      const minTarget = Math.min(0.95, pos + 0.22);
+      // Occasionally hit full extension (~20% of upward moves)
+      nextPos = rand() < 0.2 ? 1 : minTarget + rand() * (0.98 - minTarget);
+    } else {
+      const maxTarget = Math.max(0.05, pos - 0.22);
+      // Occasionally retract fully home (~20% of downward moves)
+      nextPos = rand() < 0.2 ? 0 : rand() * maxTarget;
+    }
+
+    const holdDur = 0.16 + rand() * 0.52;
+    pushMove(nextPos, holdDur);
+  }
+
+  // Seamless return to startPos so the ~36 s timeline loops smoothly
+  pushMove(startPos, 0.24);
+
+  return { segments, totalDuration: time };
+})();
+
+function actuatorExtension(elapsed) {
+  const { segments, totalDuration } = ACTUATOR_TIMELINE;
+  const t = ((elapsed % totalDuration) + totalDuration) % totalDuration;
+  const smooth = (x) => x * x * (3 - 2 * x);
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (t <= seg.endTime || i === segments.length - 1) {
+      if (t >= seg.moveEnd) return seg.to;
+      const u = (t - seg.startTime) / Math.max(1e-4, seg.moveEnd - seg.startTime);
+      return seg.from + (seg.to - seg.from) * smooth(u);
+    }
+  }
+  return 0;
+}
+
+// Persists each model's animation clock across Omnitrix cycles and page navigations
+// so cycling back to a project resumes seamlessly from its exact last pose.
+const modelElapsedBySrc = new Map();
+
 export default function PcbHologram({ model, className = '' }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
@@ -76,27 +165,49 @@ export default function PcbHologram({ model, className = '' }) {
       transparent: true,
       opacity: 0.96,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
 
     const edgeMaterial = new THREE.LineBasicMaterial({
       color: 0xa7ffba,
       transparent: true,
       opacity: 0.26,
+      depthWrite: false,
     });
 
     const holder = new THREE.Group();
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
     mesh.visible = false;
+    mesh.renderOrder = 1;
     const edgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
     edgeLines.visible = false;
+    edgeLines.renderOrder = 2;
     holder.add(mesh);
     holder.add(edgeLines);
+
+    const movingGroup = new THREE.Group();
+    const movingMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    movingMesh.visible = false;
+    movingMesh.renderOrder = 1;
+    const movingEdgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
+    movingEdgeLines.visible = false;
+    movingEdgeLines.renderOrder = 2;
+    movingGroup.add(movingMesh);
+    movingGroup.add(movingEdgeLines);
+    holder.add(movingGroup);
+
     scene.add(holder);
 
     let inViewport = true;
+    let rafId = 0;
+    let syncLoopState = () => {};
+
     const io = new IntersectionObserver(
       (entries) => {
         inViewport = Boolean(entries[0]?.isIntersecting);
+        syncLoopState();
       },
       { rootMargin: '60px' }
     );
@@ -121,15 +232,35 @@ export default function PcbHologram({ model, className = '' }) {
     ro.observe(container);
 
     let activeSrc = null;
+    let activeStroke = null;
     let loadToken = 0;
-    let startTime = performance.now();
+    let currentElapsed = 0;
+    let lastFrameTime = performance.now();
 
     const applyMotion = (elapsed) => {
       const cfg = modelRef.current;
       const mode = cfg?.motion || 'top-showcase';
       const baseY = cfg?.offsetY || 0;
 
-      if (mode === 'turntable') {
+      if (mode === 'actuator') {
+        const ext = actuatorExtension(elapsed);
+        if (activeStroke) {
+          movingGroup.position.set(
+            activeStroke[0] * ext,
+            activeStroke[1] * ext,
+            activeStroke[2] * ext
+          );
+        } else {
+          movingGroup.position.set(0, 0, 0);
+        }
+        const rotY = -0.12 + Math.sin(elapsed * 0.92) * 0.46;
+        const rotX = 0.22 + Math.sin(elapsed * 1.15 + 0.5) * 0.12 + ext * 0.035;
+        const rotZ = Math.sin(elapsed * 0.82) * 0.06;
+        holder.rotation.set(rotX, rotY, rotZ);
+        holder.position.y = baseY + Math.sin(elapsed * 1.5) * 0.065;
+        holder.position.x = Math.sin(elapsed * 0.9) * 0.04;
+      } else if (mode === 'turntable') {
+        movingGroup.position.set(0, 0, 0);
         const phase = elapsed * 0.85;
         const rotY = phase - 0.25 * Math.sin(2 * phase);
         const balancePitch =
@@ -140,6 +271,7 @@ export default function PcbHologram({ model, className = '' }) {
         holder.position.y = baseY + Math.sin(elapsed * 2.15) * 0.065;
         holder.position.x = Math.sin(elapsed * 1.2) * 0.055;
       } else if (mode === 'dual-sided') {
+        movingGroup.position.set(0, 0, 0);
         const phase = elapsed * 0.98;
         const rotY = phase - 0.34 * Math.sin(2 * phase);
         const rotX = -0.24 + Math.sin(elapsed * 0.95) * 0.14;
@@ -148,6 +280,7 @@ export default function PcbHologram({ model, className = '' }) {
         holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.06;
         holder.position.x = 0;
       } else {
+        movingGroup.position.set(0, 0, 0);
         const rotY = Math.sin(elapsed * 1.05) * 0.56;
         const rotX = -0.35 + Math.sin(elapsed * 1.25 + 0.6) * 0.15;
         const rotZ = Math.sin(elapsed * 0.72) * 0.055;
@@ -161,12 +294,18 @@ export default function PcbHologram({ model, className = '' }) {
       const cfg = modelRef.current;
       const nextSrc = cfg?.src || null;
       if (nextSrc === activeSrc) return;
+      if (activeSrc) {
+        modelElapsedBySrc.set(activeSrc, currentElapsed);
+      }
       activeSrc = nextSrc;
       const token = ++loadToken;
 
       if (!nextSrc) {
         mesh.visible = false;
         edgeLines.visible = false;
+        movingMesh.visible = false;
+        movingEdgeLines.visible = false;
+        activeStroke = null;
         return;
       }
 
@@ -175,16 +314,46 @@ export default function PcbHologram({ model, className = '' }) {
           if (token !== loadToken || !loaded) return;
           mesh.geometry = loaded.geometry;
           edgeLines.geometry = loaded.edges;
-          mesh.visible = true;
-          edgeLines.visible = true;
-          startTime = performance.now();
-          setLoadedSrc(nextSrc);
+
+          if (loaded.moving) {
+            movingMesh.geometry = loaded.moving.geometry;
+            movingEdgeLines.geometry = loaded.moving.edges;
+            movingMesh.visible = true;
+            movingEdgeLines.visible = true;
+            activeStroke = loaded.moving.stroke;
+          } else {
+            movingMesh.visible = false;
+            movingEdgeLines.visible = false;
+            activeStroke = null;
+            movingGroup.position.set(0, 0, 0);
+          }
+
+          currentElapsed = modelElapsedBySrc.get(nextSrc) || 0;
+          lastFrameTime = performance.now();
+
           if (reducedMotion) {
-            holder.rotation.set(-0.38, 0.32, 0);
+            if (cfg?.motion === 'actuator') {
+              holder.rotation.set(0.22, -0.3, -0.04);
+              if (activeStroke) {
+                movingGroup.position.set(
+                  activeStroke[0] * 0.55,
+                  activeStroke[1] * 0.55,
+                  activeStroke[2] * 0.55
+                );
+              }
+            } else {
+              holder.rotation.set(-0.38, 0.32, 0);
+            }
             holder.position.y = cfg?.offsetY || 0;
             holder.position.x = 0;
-            renderer.render(scene, camera);
+          } else {
+            applyMotion(currentElapsed);
           }
+
+          mesh.visible = true;
+          edgeLines.visible = true;
+          renderer.render(scene, camera);
+          setLoadedSrc(nextSrc);
         })
         .catch(() => {});
     };
@@ -192,24 +361,50 @@ export default function PcbHologram({ model, className = '' }) {
     syncFnRef.current = syncModel;
     syncModel();
 
-    let rafId = 0;
     const renderLoop = (now) => {
-      if (!document.hidden && inViewport && mesh.visible && !document.querySelector('[role="dialog"]')) {
-        const elapsed = (now - startTime) * 0.001;
-        applyMotion(elapsed);
+      if (document.hidden || !inViewport) {
+        rafId = 0;
+        return;
+      }
+      if (mesh.visible && document.body.style.overflow !== 'hidden') {
+        const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) * 0.001));
+        lastFrameTime = now;
+        currentElapsed += dt;
+        if (activeSrc) {
+          modelElapsedBySrc.set(activeSrc, currentElapsed);
+        }
+        applyMotion(currentElapsed);
         renderer.render(scene, camera);
+      } else {
+        lastFrameTime = now;
       }
       rafId = requestAnimationFrame(renderLoop);
     };
 
-    if (!reducedMotion) {
-      rafId = requestAnimationFrame(renderLoop);
-    }
+    syncLoopState = () => {
+      if (reducedMotion) return;
+      if (!document.hidden && inViewport) {
+        if (!rafId) {
+          lastFrameTime = performance.now();
+          rafId = requestAnimationFrame(renderLoop);
+        }
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncLoopState);
+    syncLoopState();
 
     return () => {
+      if (activeSrc) {
+        modelElapsedBySrc.set(activeSrc, currentElapsed);
+      }
       syncFnRef.current = null;
       loadToken++;
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', syncLoopState);
       io.disconnect();
       ro.disconnect();
       material.dispose();
