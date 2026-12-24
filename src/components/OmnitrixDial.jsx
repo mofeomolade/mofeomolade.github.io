@@ -16,6 +16,7 @@ const PcbHologram = lazy(loadPcbHologram);
  * - pid-robot            -> XLR8 (high-speed wheeled balancing)
  * - buck-converter       -> Feedback (energy regulation & voltage feedback loop)
  * - battery-pack-boards  -> Buzzshock (living rechargeable battery cell)
+ * - drivetrain           -> Cannonbolt (armored all-terrain rolling rover)
  */
 function ProjectHoloIcon({ id, size = 38, className = '' }) {
   const silhouette = {
@@ -68,6 +69,14 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
       return (
         <svg {...silhouette}>
           <path d="M25.4 5.8H38.6L40.4 9.6C43.8 9.8 47 10.4 49.6 11.2L49.2 15.6C48.4 19.6 47.2 22.8 46.2 25.2L48.6 29.2L45.2 31.2C47 32.2 48.6 33.6 49.8 35.4L48.8 37.6C49.8 40.6 50.2 43.2 49.8 45.2L50.8 46.2L49.8 48.4L48.8 48.4C48.4 50.2 47.6 51.8 46.4 52.8L46.4 49.4L44.6 51L44.8 47.2L44 41.6C42.2 45.8 40.4 50.4 38.6 54.4L36.2 59.4L36.4 52.8H29.6L25.6 59.2L25.4 51.4L23.4 41.6C21.2 43.6 19.8 46.2 19.6 49.2L19.4 51.6L17.4 49.8L17.2 54.2C15.4 52.6 14.4 50.4 14.2 48.4L12.6 48.2L12.4 45.4L14.2 44.6C13.8 41.8 14.6 38.8 16 36.6L15.4 34.4L18.2 32.4L20.8 31L19.4 29.6C16.6 24.4 14.6 18.4 14 10.6C17.2 10 20.4 9.6 23.6 9.6Z" />
+        </svg>
+      );
+
+    case 'drivetrain':
+      // Cannonbolt — traced directly from reference (arched shoulder domes, chunky clawed arms, stout stance & clawed feet)
+      return (
+        <svg {...silhouette}>
+          <path d="M25.0 7.8L28.3 7.8L32.4 9.3L34.4 8.7L39.7 9.1L42.9 8.0L45.7 7.8L48.0 8.7L50.2 10.9L51.5 14.5L51.6 25.3L56.1 30.6L58.0 34.9L57.1 40.7L57.3 45.2L55.5 47.9L55.1 48.2L55.1 46.5L54.1 48.1L52.5 48.9L52.9 45.8L50.3 48.2L51.0 46.2L50.8 45.2L47.6 42.9L46.1 41.0L43.7 34.0L42.8 36.6L44.4 40.3L44.7 43.4L42.4 49.7L42.1 52.9L43.4 54.0L42.5 54.3L42.6 55.0L40.5 54.3L40.5 55.3L35.0 53.7L33.8 48.7L32.7 53.3L33.5 54.9L31.8 54.5L31.8 56.0L28.9 54.9L28.3 56.2L27.3 54.7L24.4 53.9L23.7 49.5L21.5 44.6L19.8 45.9L20.1 43.6L18.6 43.6L16.6 44.9L15.7 46.2L16.4 48.8L14.8 48.2L12.7 46.2L11.9 46.6L12.1 49.5L10.1 47.8L9.3 45.6L8.8 46.1L9.0 48.2L8.0 47.5L7.3 46.2L6.6 40.7L6.3 32.3L8.3 28.8L15.1 21.4L17.3 14.3L19.2 10.9L21.2 9.1Z" />
         </svg>
       );
 
@@ -204,11 +213,11 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const dwellMs =
-      activeProject?.model?.motion === 'actuator'
+      activeProject?.model?.motion === 'actuator' || activeProject?.model?.motion === 'linespider'
         ? 4000
         : activeProject?.model?.motion === 'dual-sided'
         ? 4200
-        : activeProject?.model?.motion === 'turntable'
+        : activeProject?.model?.motion === 'turntable' || activeProject?.model?.motion === 'rover'
         ? 3800
         : activeProject?.model
         ? 3500

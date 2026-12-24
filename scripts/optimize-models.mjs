@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { buildActuatorControllerHologram } from './actuator-controller-hologram.mjs';
 import { buildLinearActuatorHologram } from './linear-actuator-hologram.mjs';
+import { buildLineSpiderHologram } from './linespider-hologram.mjs';
+import { buildMiniRoverHologram } from './mini-rover-hologram.mjs';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'public', 'models');
@@ -45,6 +47,22 @@ const MODELS = [
     weldCell: 0.0035,
     normalBuckets: 2,
     minEdgeLen: 0.0115,
+  },
+  {
+    id: 'linespider',
+    proceduralClamped: buildLineSpiderHologram,
+    scale: 1.24,
+    weldCell: 0.0025,
+    normalBuckets: 2,
+    minEdgeLen: 0.008,
+  },
+  {
+    id: 'mini-rover',
+    procedural: buildMiniRoverHologram,
+    scale: 0.78,
+    weldCell: 0.004,
+    normalBuckets: 2,
+    minEdgeLen: 0.014,
   },
   {
     id: 'pid-robot',
@@ -577,6 +595,110 @@ function packHbinV2(staticWelded, staticEdgePos, movWelded, movEdgePos, normStro
   return zlib.gzipSync(Buffer.from(raw), { level: 9 });
 }
 
+function packHbinV3(staticWelded, staticEdgePos, clampParts) {
+  const sVertCount = staticWelded.positions.length / 3;
+  const sIndexCount = staticWelded.indices.length;
+  const sEdgeCount = staticEdgePos.length / 3;
+  const sIndexBytes = sVertCount <= 65535 ? 2 : 4;
+
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  const allPosArrs = [staticWelded.positions, staticEdgePos];
+  for (const cp of clampParts) {
+    allPosArrs.push(cp.welded.positions, cp.edges);
+  }
+  for (const arr of allPosArrs) {
+    for (let i = 0; i < arr.length; i += 3) {
+      if (arr[i] < min[0]) min[0] = arr[i];
+      if (arr[i] > max[0]) max[0] = arr[i];
+      if (arr[i + 1] < min[1]) min[1] = arr[i + 1];
+      if (arr[i + 1] > max[1]) max[1] = arr[i + 1];
+      if (arr[i + 2] < min[2]) min[2] = arr[i + 2];
+      if (arr[i + 2] > max[2]) max[2] = arr[i + 2];
+    }
+  }
+  const span = [
+    Math.max(1e-5, max[0] - min[0]),
+    Math.max(1e-5, max[1] - min[1]),
+    Math.max(1e-5, max[2] - min[2]),
+  ];
+
+  const sQPos = quantizePositions(staticWelded.positions, min, span);
+  const sQEdge = quantizePositions(staticEdgePos, min, span);
+  const sIdxArr = sIndexBytes === 2 ? new Uint16Array(staticWelded.indices) : new Uint32Array(staticWelded.indices);
+
+  const chunks = [
+    new Uint8Array(sQPos.buffer),
+    staticWelded.colors,
+    new Uint8Array(sIdxArr.buffer),
+    new Uint8Array(sQEdge.buffer),
+  ];
+
+  const clampMeta = [];
+  for (const cp of clampParts) {
+    const vc = cp.welded.positions.length / 3;
+    const ic = cp.welded.indices.length;
+    const ec = cp.edges.length / 3;
+    const ib = vc <= 65535 ? 2 : 4;
+    const qPos = quantizePositions(cp.welded.positions, min, span);
+    const qEdge = quantizePositions(cp.edges, min, span);
+    const idxArr = ib === 2 ? new Uint16Array(cp.welded.indices) : new Uint32Array(cp.welded.indices);
+    chunks.push(
+      new Uint8Array(qPos.buffer),
+      cp.welded.colors,
+      new Uint8Array(idxArr.buffer),
+      new Uint8Array(qEdge.buffer)
+    );
+    clampMeta.push({ vc, ic, ec, ib, pivot: cp.pivot, axis: cp.axis, maxAngle: cp.maxAngle, mode: cp.mode || 0 });
+  }
+
+  // Header v3: 48 base bytes + 4 bytes clampCount + 48 bytes per clamp (all 4-byte aligned)
+  const headerBytes = 52 + clampMeta.length * 48;
+  const totalBytes = headerBytes + chunks.reduce((sum, c) => sum + pad4(c.byteLength), 0);
+  const raw = new ArrayBuffer(totalBytes);
+  const view = new DataView(raw);
+
+  view.setUint32(0, 0x484d5348, true); // 'HMSH'
+  view.setUint32(4, 3, true);          // version 3 (static + hinged clamps)
+  view.setUint32(8, sVertCount, true);
+  view.setUint32(12, sIndexCount, true);
+  view.setUint32(16, sEdgeCount, true);
+  view.setUint32(20, sIndexBytes, true);
+  view.setFloat32(24, min[0], true);
+  view.setFloat32(28, min[1], true);
+  view.setFloat32(32, min[2], true);
+  view.setFloat32(36, max[0], true);
+  view.setFloat32(40, max[1], true);
+  view.setFloat32(44, max[2], true);
+  view.setUint32(48, clampMeta.length, true);
+
+  let hOff = 52;
+  for (const m of clampMeta) {
+    view.setUint32(hOff, m.vc, true);
+    view.setUint32(hOff + 4, m.ic, true);
+    view.setUint32(hOff + 8, m.ec, true);
+    view.setUint32(hOff + 12, m.ib, true);
+    view.setFloat32(hOff + 16, m.pivot[0], true);
+    view.setFloat32(hOff + 20, m.pivot[1], true);
+    view.setFloat32(hOff + 24, m.pivot[2], true);
+    view.setFloat32(hOff + 28, m.axis[0], true);
+    view.setFloat32(hOff + 32, m.axis[1], true);
+    view.setFloat32(hOff + 36, m.axis[2], true);
+    view.setFloat32(hOff + 40, m.maxAngle, true);
+    view.setUint32(hOff + 44, m.mode || 0, true);
+    hOff += 48;
+  }
+
+  const u8 = new Uint8Array(raw);
+  let off = headerBytes;
+  for (const chunk of chunks) {
+    u8.set(chunk, off);
+    off += pad4(chunk.byteLength);
+  }
+
+  return zlib.gzipSync(Buffer.from(raw), { level: 9 });
+}
+
 function extractFilteredEdges(geo, minEdgeLen) {
   const edgeGeo = new THREE.EdgesGeometry(geo, 28);
   const rawEdges = edgeGeo.getAttribute('position').array;
@@ -602,6 +724,100 @@ let totalBefore = 0;
 let totalAfter = 0;
 
 for (const cfg of MODELS) {
+  if (cfg.proceduralClamped) {
+    const { staticGeo, clamps } = cfg.proceduralClamped();
+    let srcBytes = staticGeo.getAttribute('position').array.byteLength;
+    for (const c of clamps) {
+      srcBytes += c.geo.getAttribute('position').array.byteLength;
+    }
+    totalBefore += srcBytes;
+
+    // Unified bounding box across static hull + all clamps (both hinged and translating)
+    staticGeo.computeBoundingBox();
+    const fullBox = staticGeo.boundingBox.clone();
+    for (const c of clamps) {
+      c.geo.computeBoundingBox();
+      if (c.mode === 1) {
+        fullBox.union(c.geo.boundingBox);
+        const ext = c.geo.boundingBox.clone();
+        ext.translate(new THREE.Vector3(c.axis[0] * c.maxAngle, c.axis[1] * c.maxAngle, c.axis[2] * c.maxAngle));
+        fullBox.union(ext);
+      } else {
+        const shifted = c.geo.boundingBox.clone();
+        shifted.translate(new THREE.Vector3(c.pivot[0], c.pivot[1], c.pivot[2]));
+        fullBox.union(shifted);
+      }
+    }
+
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    fullBox.getCenter(center);
+    fullBox.getSize(size);
+
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const s = (3.05 * (cfg.scale || 1)) / maxDim;
+
+    staticGeo.translate(-center.x, -center.y, -center.z);
+    staticGeo.scale(s, s, s);
+
+    const staticEdges = extractFilteredEdges(staticGeo, cfg.minEdgeLen);
+    const staticWelded = weldMesh(staticGeo, cfg.weldCell, cfg.normalBuckets);
+
+    const clampParts = [];
+    let totalVerts = staticWelded.positions.length / 3;
+    let totalTris = staticWelded.indices.length / 3;
+    let totalEdges = staticEdges.length / 6;
+
+    for (const c of clamps) {
+      const mode = c.mode || 0;
+      let normPivot;
+      let normAmount;
+      if (mode === 1) {
+        // Linear-translating clamp: normalize into world frame around center, scale travel distance by s
+        c.geo.translate(-center.x, -center.y, -center.z);
+        c.geo.scale(s, s, s);
+        normPivot = [0, 0, 0];
+        normAmount = c.maxAngle * s;
+      } else {
+        // Hinged clamp: keep in local pivot coordinates (scaled only) so runtime rotates around exact hinge
+        c.geo.scale(s, s, s);
+        normPivot = [
+          (c.pivot[0] - center.x) * s,
+          (c.pivot[1] - center.y) * s,
+          (c.pivot[2] - center.z) * s,
+        ];
+        normAmount = c.maxAngle;
+      }
+      const edges = extractFilteredEdges(c.geo, cfg.minEdgeLen);
+      const welded = weldMesh(c.geo, cfg.weldCell, cfg.normalBuckets);
+      clampParts.push({
+        mode,
+        welded,
+        edges,
+        pivot: normPivot,
+        axis: c.axis,
+        maxAngle: normAmount,
+      });
+      totalVerts += welded.positions.length / 3;
+      totalTris += welded.indices.length / 3;
+      totalEdges += edges.length / 6;
+      c.geo.dispose();
+    }
+
+    const gz = packHbinV3(staticWelded, staticEdges, clampParts);
+    const outPath = path.join(OUT_DIR, `${cfg.id}.hbin`);
+    fs.writeFileSync(outPath, gz);
+    totalAfter += gz.length;
+
+    const pct = (100 - (gz.length / srcBytes) * 100).toFixed(1);
+    console.log(
+      `${cfg.id.padEnd(20)} | ${(srcBytes / 1024).toFixed(0).padStart(6)} KB -> ${(gz.length / 1024).toFixed(1).padStart(6)} KB (-${pct}%) | verts=${totalVerts} tris=${totalTris} edgeSegs=${totalEdges} (v3 hinged clamps)`
+    );
+
+    staticGeo.dispose();
+    continue;
+  }
+
   if (cfg.proceduralAnimated) {
     const { staticGeo, movingGeo, stroke } = cfg.proceduralAnimated();
     const srcBytes =

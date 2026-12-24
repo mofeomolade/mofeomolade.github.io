@@ -69,6 +69,116 @@ export const gallery = [
  */
 export const projects = [
   {
+    id: 'actuator-controller',
+    title: 'Spacer LineSpider Electronics',
+    heading: 'Spacer LineSpider Electronics',
+    desc: 'Multi-board electronics architecture for an autonomous power-line robot: 4-channel actuator controller, power distribution, and communications breakout PCBs',
+    tech: ['Altium', 'Teensy 4.1', 'CAN', 'RS-485', 'C/C++'],
+    model: {
+      src: '/models/linespider.hbin',
+      motion: 'linespider',
+      offsetY: 0.16,
+      // Saved linear actuator & PCB holograms (swap back anytime):
+      // src: '/models/linear-actuator.hbin',
+      // motion: 'actuator',
+      // offsetY: 0.12,
+      // src: '/models/actuator-controller.hbin',
+      // motion: 'top-showcase',
+      // offsetY: 0.14,
+    },
+    decisions: [
+      {
+        title: "Dev board shield vs. bare MCU",
+        chose: "A development board with my PCB built as a shield around it.",
+        why: "The deadline for a working MVP for the motor controller was tight. Using a dev board took away the work of routing the MCU and implementing CAN controller, ADC, etc. This allowed me to get a working prototype finished before the end of my internship term. ",
+      },
+      {
+        title: "Motor Controller MCU",
+        chose: "Teensy 4.1.",
+        why: "Picked mostly based on pinout. I needed enough analog pins for current sensing on every half-bridge IC, enough PWM-capable pins to drive ENA pins, and enough general digital I/O. Teensy 4.1 provided a very flexible pinout with many PWM and analog pins as well as a fast processor.",
+      },
+      {
+        title: "Thermal management",
+        chose: "Large ground/power planes and GND stitching vias.",
+        why: "Each actuator runs at 12 V 3 A, so the actuator board handles roughly 150 W continuous and thermal regulation mattered a lot. This was also incredibly important for the power distribution board. The robot is powered by two 6S LiPo batteries in parallel and breaks out to three 24V power rails power rails (actuators, communciations box, motor control box). Handling the current drawn from all three lines and the heat dissipation that comes with that was crucial.",
+      },
+    ],
+    highlights: [
+      ['4-Channel Actuator Controller', 'Owned the complete design lifecycle of an 8-layer 4-channel actuator controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control around a Teensy 4.1 (600 MHz ARM Cortex-M7) with multi-channel PWM, real-time Hall-effect decoding, and 1 Mbit/s CAN telemetry.'],
+      ['Power Distribution Board', 'Designed a power distribution PCBA integrating high-efficiency buck power modules with dedicated thermal copper pours and via stitching to deliver regulated voltage rails reliably across compute, communications, and actuation subsystems.'],
+      ['Motor Control & Communication Breakouts', 'Designed central hub and motor control communications breakout boards consolidating flight controller, radio, camera, servo, and actuator harnesses, routing controlled-impedance differential CAN and RS-485 pairs with unbroken ground planes to isolate sensitive telemetry from inductive actuator lines.'],
+      ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
+      ['Hardware Validation', 'Performed extensive hardware debugging to resolve buck converter faults on the actuator controller board, validating frequency responses using an oscilloscope to optimize passive component sizing and prevent underdamping. Also used oscilloscope to verify MAX33040E CAN bus transceiver signal integrity.'],
+      ['Embedded Firmware', 'Developed test firmware to validate hardware performance, implementing automated homing sequences, directional state tracking, and interrupt-driven Hall sensor decoding for precise actuator positioning.'],
+      ['PCB Layout', 'Applied DFM principles across all PCBAs, sizing thermal reliefs and component clearances for manual SMT assembly and utilizing large trace widths and polygon pours for continuous 3A current draw.'],
+    ],
+    links: [
+      //['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
+      ['Hardware Testing Video', 'https://drive.google.com/file/d/1P2MT8msSyC1g94-nGxZtcIHLkslU5Jjq/view?usp=sharing'],
+      //['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
+    ],
+    gallery: [
+      //{ src: '/motor_controller_top.jpg', caption: 'PCB top view', alt: 'Actuator Controller Top View', type: 'photo', cover: true },
+      //{ src: '/motor_controller_bottom.jpg', caption: 'PCB bottom view', alt: 'Actuator Controller Bottom View', type: 'photo', cover: true },
+      //{ src: '/updated-motor-driver-module-layout.png', caption: 'PCB layout', alt: 'Actuator Controller Layout', type: 'photo', wide: true },
+      //{ src: '/motor-driver-module-schematic.png', alt: 'Actuator Controller Module Schematic', type: 'photo', wide: true },
+      //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Actuator Controller H-Bridge Schematic', type: 'photo', cover: true },
+      //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Actuator Controller Testing Setup 1', type: 'photo', cover: true },
+      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
+    ],
+  },
+  {
+    id: 'battery-pack-boards',
+    title: 'Battery Management System',
+    heading: 'Battery Management System',
+    desc: 'BMS daughterboards for the 588V tractive battery pack of a Formula SAE Electric car',
+    tech: ['Altium', 'LTspice', 'ADBMS',],
+    cad: true,
+    model: {
+      src: '/models/battery-pack-boards.hbin',
+      motion: 'top-showcase',
+    },
+    decisions: [
+      {
+        title: "Thermistor sensing path",
+        chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
+        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. Removing the op-amps from each thermistor signal line allows the IC to properly detect if there is a break in the temperature sensing path. ",
+      },
+      {
+        title: "Internal vs. external cell balancing",
+        chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
+        why: "Using external switches improves thermal dissipation and passive balancing efficiency. This resolves the issue of blowing internal MOSFETs we faced with past revisions. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
+      },
+      {
+        title: "SMD vs. THT balancing resistors",
+        chose: "Through hole axial resistors instead of 2512 SMD resistors",
+        why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125 °C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
+        tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since through hole resistors mostly dissipate heat through their body, adding an extended solder mask to the pads would have a minimal impact on limiting temperature rise"
+      },
+    ],
+    highlights: [
+      ['Overview', 'Executed schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor IC to measure pack voltage, temperature, and balance cells.'],
+      ['Cell Balancing', 'Transitioned cell balancing from internal ADBMS switching to discrete external MOSFETs, resolving thermal throttling faults and reducing pack equalization time by 10%.'],
+      ['Thermal Calculations', 'Performed power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temperature rise below 90 °C and protect sensitive digital components.'],
+      ['Simulations', 'Performed SPICE simulations to validate ADBMS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
+      ['Bring-up & Testing', 'Led PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
+    ],
+    links: [
+      ['Planning Document', "https://drive.google.com/file/d/14X7MDwbFPMXmahca73Vlu6iIVlCnqPm_/view?usp=sharing"]
+    ],
+    gallery: [
+      { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
+      { src: '/module_layout.jpg', caption: 'Module Layout', alt: 'Module Layout', type: 'light', cover: true },
+      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
+      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADBMS schematic', type: 'light', cover: true },
+      { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
+      { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
+      { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
+      { src: '/thermistor_3d.png', caption: 'Thermistor 3D view', alt: 'Thermistor 3D view', type: 'light', cover: true },
+      { src: '/thermistor_schematic.png', caption: 'Thermistor schematic', alt: 'Thermistor schematic', type: 'light', cover: true },
+    ],
+  },
+  {
     id: 'buck-converter',
     title: '5V Buck Converter',
     heading: '5V Buck Converter',
@@ -134,111 +244,60 @@ export const projects = [
     ],
   },
   {
-    id: 'battery-pack-boards',
-    title: 'Battery Management System',
-    heading: 'Battery Management System',
-    desc: 'BMS daughterboards for the 588V tractive battery pack of a Formula SAE Electric car',
-    tech: ['Altium', 'LTspice', 'ADBMS',],
-    cad: true,
+    id: 'drivetrain',
+    title: 'Autonomous Rover Electronics',
+    heading: 'Autonomous Rover Electronics',
+    desc: 'Initial electrical architecture, power budgeting, motor-control prototyping, and Nucleo-F446RE shield PCB design for a 6-wheel autonomous test rover',
+    tech: ['STM32', 'Altium', 'C', 'UART', 'I2C'],
     model: {
-      src: '/models/battery-pack-boards.hbin',
-      motion: 'top-showcase',
+      src: '/models/mini-rover.hbin',
+      motion: 'rover',
+      offsetY: 0.22,
     },
     decisions: [
       {
-        title: "Thermistor sensing path",
-        chose: "Remove an op-amp voltage buffer in the thermistor sensing path.",
-        why: "A thermistor open-wire check needs the ADBMS chip to source and sink current. In the previous architecture, a unity gain buffer prevented that. Removing the op-amps from each thermistor signal line allows the IC to properly detect if there is a break in the temperature sensing path. ",
+        title: "Power architecture & budgeting",
+        chose: "Separate motor power rails from the compute and sensor rails.",
+        why: "Before wiring anything up, I put together a power budget covering all 6 motors (normal and stall current), the Jetson, the Nucleo, LiDAR, cameras, GNSS, and IMU. I kept the high-current motor rails separate from the regulated 5V and 3.3V logic rails so motor startup spikes or voltage dips wouldn't reset the MCU or shut off the Jetson.",
+        tradeoff: "Splitting the rails means adding extra DC-DC regulators and decoupling caps, which adds a bit more complexity and wiring compared to just running everything off one rail.",
       },
       {
-        title: "Internal vs. external cell balancing",
-        chose: "Move balancing from the ADBMS internal switches to discrete external MOSFETs.",
-        why: "Using external switches improves thermal dissipation and passive balancing efficiency. This resolves the issue of blowing internal MOSFETs we faced with past revisions. This also lets us avoid the current limits for internal balancing. Maximum balancing current is only limited by the thermal dissipation capability of the board/housing.",
+        title: "Nucleo–Jetson integration & shield PCB",
+        chose: "Run motor control on a Nucleo-F446RE over UART/USB with a custom shield PCB.",
+        why: "Letting the Nucleo handle PWM and Hall-effect feedback while the Jetson runs the autonomy and perception software keeps the low-level motor control separate from everything else. During early bench testing, all the jumper wires were getting messy and unreliable, so I designed a shield PCB for the Nucleo-F446RE to combine the motor driver and Jetson connections on one board and keep the high-current motor traces away from the UART and USB lines.",
+        tradeoff: "A shield around a dev board ends up taller than laying out a bare STM32 on the PCB, but it makes it way easier for the next person on the team to swap or debug the board without touching the core MCU circuitry.",
       },
       {
-        title: "SMD vs. THT balancing resistors",
-        chose: "Through hole axial resistors instead of 2512 SMD resistors",
-        why: "Mitigating the temperature rise was crucial for two main reasons. Firstly, the material of the battery enclosure starts to melt at 150 °C. Assuming an ambient temperatire of 25 °C that gives 125 °C ceiling for temperature rise. The second, and more restrictive limitation, is the maximum temperature of the surrounding components. The MOSFET circuitry that makes up the balancing circuit contains components with maximum recommended operating temperatures in the range of 70 - 80 °C. This severely limits how hot the resistors can get, and as a byproduct limits the balancing current. Using SMD resistors exacerbates the problem as the junction and body of the resistor both directly heat up the PCB. Comparatively, a through hole axial resistor is slighly raised with the resistor body not directly contacting the surface of the PCB. This difference helps to protect the delicate components around the balancing resistors.",
-        tradeoffs: "Using through hole resistors limits our ability to heatsink and potentially increase balancing current. With SMD resistors we could add an extra copper pour area and help dissipate the heat from the solder junction. Since through hole resistors mostly dissipate heat through their body, adding an extended solder mask to the pads would have a minimal impact on limiting temperature rise"
+        title: "Sensor stack",
+        chose: "Connect the LiDAR and cameras directly to the Jetson, and keep the simpler sensors and motor control on UART/I2C.",
+        why: "The whole point of the test rover was to let the software team test autonomous navigation without needing the main competition rover. Sending heavy sensor data like LiDAR and cameras straight to the Jetson while leaving the IMU, GNSS, and motor commands on UART and I2C keeps the Nucleo from getting bogged down and makes the wiring easier to work on in chunks.",
+        tradeoff: "Splitting things across two boards means we have to be careful about shared grounds and how the Jetson and STM32 talk to each other, so it takes a bit more setup early on.",
+      },
+      {
+        title: "STM32 Nucleo vs. Arduino",
+        chose: "An STM32 Nucleo board for prototyping.",
+        why: "More GPIOs and a faster processor. I also wanted to get familiar with an industry-standard platform and the STM32 HAL library.",
+      },
+      {
+        title: "Choosing the motor driver",
+        chose: "L298N.",
+        why: "Extensive documentation and community support around it, which made early bench testing and getting the initial motor control firmware working a lot faster.",
+        tradeoff: "The BJT-based architecture is inefficient and heats up more under load. For early prototyping, the support was worth more to me than the efficiency, and the plan was for later revisions to switch to a MOSFET-based driver.",
       },
     ],
     highlights: [
-      ['Overview', 'Executed schematic and layout revisions for BMS daughterboard PCBAs across a 588V tractive accumulator, integrating the ADBMS6830B battery cell monitor IC to measure pack voltage, temperature, and balance cells.'],
-      ['Cell Balancing', 'Transitioned cell balancing from internal ADBMS switching to discrete external MOSFETs, resolving thermal throttling faults and reducing pack equalization time by 10%.'],
-      ['Thermal Calculations', 'Performed power and thermal dissipation calculations for copper heatsink sizing to keep PCB surface temperature rise below 90 °C and protect sensitive digital components.'],
-      ['Simulations', 'Performed SPICE simulations to validate ADBMS open wire check behaviour and quantify P-channel MOSFET quiescent leakage currents within cell buffer circuitry.'],
-      ['Bring-up & Testing', 'Led PCBA bring-up and hardware verification across new revisions, validating power rails, high-voltage isolation, and isoSPI communication integrity under varying accumulator loads.']
-    ],
-    links: [
-      ['Planning Document', "https://drive.google.com/file/d/14X7MDwbFPMXmahca73Vlu6iIVlCnqPm_/view?usp=sharing"]
+      ['System & Power Architecture', 'Defined the foundational electrical and power architecture for UBC Rover’s autonomous test platform, creating a subsystem power budget covering 6-wheel motor loads, NVIDIA Jetson compute, STM32 control, and navigation sensors (LiDAR, cameras, GNSS, IMU) to guide rail sizing and protection.'],
+      ['Nucleo-F446RE Shield PCB', 'Designed a custom Nucleo-F446RE shield PCB in Altium for future revisions to replace point-to-point prototype wiring, consolidating motor driver and Jetson interfaces while isolating high-current motor traces from UART and USB lines to improve signal integrity and mechanical reliability.'],
+      ['Motor Driver Prototyping & Testing', 'Integrated and bench-tested the initial 6-wheel powertrain prototype around L298N full-bridge drivers and the Nucleo-F446RE, validating motor direction/speed response and evaluating thermal behavior under load to inform later team revisions.'],
+      ['Initial Motor Control Firmware', 'Developed initial C firmware using STM32 HAL for UART command parsing, multi-channel PWM motor control, and Hall-effect feedback, establishing the base control layer carried forward by the team for full autonomous integration.'],
     ],
     gallery: [
-      { src: '/module_3d_view.jpg', caption: 'Module 3D view', alt: 'Module 3D view', type: 'light', cover: true },
-      { src: '/module_layout.jpg', caption: 'Module Layout', alt: 'Module Layout', type: 'light', cover: true },
-      { src: '/module_block_diagram.png', caption: 'Block diagram', alt: 'Block Diagram', type: 'light', cover: true },
-      { src: '/module_ADBMS_schematic.png', caption: 'ADBMS schematic', alt: 'ADBMS schematic', type: 'light', cover: true },
-      { src: '/module_buffer_schematic.png', caption: 'Buffer circuit schematic', alt: 'Buffer circuit schematic', type: 'light', cover: true },
-      { src: '/module_filter_schematic.png', caption: 'Filter circuit schematic', alt: 'Filter circuit schematic', type: 'light', cover: true },
-      { src: '/module_power_schematic.png', caption: 'Linear regulator schematic', alt: 'Linear regulator schematic', type: 'light', cover: true },
-      { src: '/thermistor_3d.png', caption: 'Thermistor 3D view', alt: 'Thermistor 3D view', type: 'light', cover: true },
-      { src: '/thermistor_schematic.png', caption: 'Thermistor schematic', alt: 'Thermistor schematic', type: 'light', cover: true },
+      { src: '/minirover2.jpg', caption: 'Assembled mini rover (team build)', alt: 'Assembled 6-Wheel Mini Rover', type: 'photo', cover: true },
+      { src: '/mini-rover-prototype.jpg', caption: 'Initial powertrain bench prototype', alt: 'Mini Rover Prototype', type: 'photo', fill: true },
+      { src: '/mini-rover-block-diagram.png', caption: 'System block diagram', alt: 'Mini Rover Block Diagram', type: 'light', cover: true},
     ],
   },
-  {
-    id: 'actuator-controller',
-    title: '4-Channel Actuator Controller',
-    heading: '4-Channel Actuator Controller',
-    desc: '150 W multichannel actuator controller with CAN communication and Hall Effect sensing',
-    tech: ['Teensy 4.1', 'Altium', 'C/C++'],
-    model: {
-      src: '/models/linear-actuator.hbin',
-      motion: 'actuator',
-      offsetY: 0.12,
-      // Saved PCB hologram (swap back anytime):
-      // src: '/models/actuator-controller.hbin',
-      // motion: 'top-showcase',
-      // offsetY: 0.14,
-    },
-    decisions: [
-      {
-        title: "Dev board shield vs. bare MCU",
-        chose: "A development board with my PCB built as a shield around it.",
-        why: "The deadline for a working MVP was tight. Using a dev board took away the work of routing the MCU and implementing CAN controller, ADC, etc. This allowed me to get a working prototype finished before the end of my internship term. ",
-      },
-      {
-        title: "Choosing the MCU",
-        chose: "Teensy 4.1.",
-        why: "Picked mostly based on pinout. I needed enough analog pins for current sensing on every half-bridge IC, enough PWM-capable pins to drive ENA pins, and enough general digital I/O. Teensy 4.1 provided a very flexible pinout with many PWM and analog pins as well as a fast processor.",
-      },
-      {
-        title: "Thermal management",
-        chose: "Large ground/power planes and GND stitching vias.",
-        why: "Each actuator runs at 12 V 3 A, so the board handles roughly 150 W continuous and thermal regulation mattered.",
-      },
-    ],
-    highlights: [
-      ['System Architecture', 'Owned the complete design lifecycle of a 4-channel actuator controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control.'],
-      ['MCU & Telemetry', 'Architected system around the Teensy 4.1 600 MHz ARM Cortex-M7 to support multi-channel PWM generation, real-time Hall-effect decoding, and CAN telemetry speeds of up to 1Mbit/s.'],
-      ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
-      ['Hardware Validation', 'Performed extensive hardware debugging to resolve buck converter faults, validating frequency responses using an oscilloscope to optimize passive component sizing and prevent underdamping. Also used oscilloscope to verify MAX33040E CAN bus transceiver signal integrity.'],
-      ['Embedded Firmware', 'Developed test firmware to validate hardware performance, implementing automated homing sequences, directional state tracking, and interrupt-driven Hall sensor decoding for precise actuator positioning.'],
-      ['PCB Layout', 'Applied DFM principles across the 8-layer stackup, sizing thermal reliefs and component clearances for manual SMT assembly and utilizing large trace widths and polygon pours for continuous 3A current draw.'],
-    ],
-    links: [
-      //['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
-      ['Hardware Testing Video', 'https://drive.google.com/file/d/1P2MT8msSyC1g94-nGxZtcIHLkslU5Jjq/view?usp=sharing'],
-      //['Test Firmware', 'https://github.com/mofeomolade/Motor-Driver-Testing']
-    ],
-    gallery: [
-      //{ src: '/motor_controller_top.jpg', caption: 'PCB top view', alt: 'Actuator Controller Top View', type: 'photo', cover: true },
-      //{ src: '/motor_controller_bottom.jpg', caption: 'PCB bottom view', alt: 'Actuator Controller Bottom View', type: 'photo', cover: true },
-      //{ src: '/updated-motor-driver-module-layout.png', caption: 'PCB layout', alt: 'Actuator Controller Layout', type: 'photo', wide: true },
-      //{ src: '/motor-driver-module-schematic.png', alt: 'Actuator Controller Module Schematic', type: 'photo', wide: true },
-      //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Actuator Controller H-Bridge Schematic', type: 'photo', cover: true },
-      //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Actuator Controller Testing Setup 1', type: 'photo', cover: true },
-      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
-    ],
-  },
+  /*
   {
     id: 'pid-robot',
     title: 'Self-Balancing Robot',
@@ -269,6 +328,7 @@ export const projects = [
       { src: '/PID_Robot_Schematic.png', caption: 'Circuit schematic', alt: 'PID Robot Schematic', type: 'light', cover: true },
     ],
   },
+  */
   /*
   {
     id: 'electric-longboard',
@@ -331,37 +391,6 @@ export const projects = [
       ['Demonstration Video', 'https://drive.google.com/file/d/1bCM1_0JE25q_tLVzCbwgkk_Z00zFMDHI/view?usp=sharing'],
     ],
     gallery: [{ src: '/IMU_breadboard.jpg', caption: 'Breadboard prototype', alt: 'ESP32 + IMU on breadboard', type: 'photo', fill: true}],
-  },
-  */
-  /*
-  {
-    id: 'drivetrain',
-    title: '6-Wheel Rover Powertrain',
-    heading: 'Rover Powertrain System',
-    desc: 'Firmware and electronics for a 6-wheel rover drivetrain on a Nucleo-F446RE.',
-    tech: ['STM32', 'C', 'UART'],
-    decisions: [
-      {
-        title: "STM32 Nucleo vs. Arduino",
-        chose: "An STM32 Nucleo board for prototyping.",
-        why: "More GPIOs and a faster processor. I also wanted to get familiar with an industry-standard platform and the STM32 HAL library.",
-      },
-      {
-        title: "Choosing the motor driver",
-        chose: "L298N.",
-        why: "Extensive documentation and community support around it.",
-        tradeoff: "The BJT-based architecture is inefficient. The support was worth more to me than the efficiency.",
-      },
-    ],
-    highlights: [
-      ['Hardware Integration', 'Designed a powertrain prototype around the L298N full-bridge motor driver and Nucleo F446RE MCU.'],
-      ['Embedded Control', 'Implemented C firmware using STM32 HAL for command parsing, motor feedback, and UART communication.'],
-      ['Telemetry', 'Integrated IMU, GNSS, and LiDAR sensors to stream real-time positional and spatial data over UART and I2C.'],
-    ],
-    gallery: [
-      { src: '/mini-rover-prototype.jpg', caption: 'Rover prototype', alt: 'Mini Rover Prototype', type: 'photo', fill: true },
-      { src: '/mini-rover-block-diagram.png', caption: 'System block diagram', alt: 'Mini Rover Block Diagram', type: 'light', cover: true},
-    ],
   },
   */
 ];

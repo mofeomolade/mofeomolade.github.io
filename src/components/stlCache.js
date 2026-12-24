@@ -84,6 +84,77 @@ function decodeHbin(raw) {
   const spanY = Math.max(1e-5, maxY - minY);
   const spanZ = Math.max(1e-5, maxZ - minZ);
 
+  if (version === 3) {
+    const clampCount = view.getUint32(48, true);
+    const headerBytes = 52 + clampCount * 48;
+    const primary = readMeshPart(
+      raw,
+      headerBytes,
+      vertCount,
+      indexCount,
+      edgeVertCount,
+      indexBytes,
+      minX,
+      minY,
+      minZ,
+      spanX,
+      spanY,
+      spanZ
+    );
+
+    const clamps = [];
+    let dataOff = primary.nextOff;
+    for (let i = 0; i < clampCount; i++) {
+      const hOff = 52 + i * 48;
+      const cVertCount = view.getUint32(hOff, true);
+      const cIndexCount = view.getUint32(hOff + 4, true);
+      const cEdgeVertCount = view.getUint32(hOff + 8, true);
+      const cIndexBytes = view.getUint32(hOff + 12, true);
+      const pivot = [
+        view.getFloat32(hOff + 16, true),
+        view.getFloat32(hOff + 20, true),
+        view.getFloat32(hOff + 24, true),
+      ];
+      const axis = [
+        view.getFloat32(hOff + 28, true),
+        view.getFloat32(hOff + 32, true),
+        view.getFloat32(hOff + 36, true),
+      ];
+      const maxAngle = view.getFloat32(hOff + 40, true);
+      const mode = view.getUint32(hOff + 44, true);
+
+      const part = readMeshPart(
+        raw,
+        dataOff,
+        cVertCount,
+        cIndexCount,
+        cEdgeVertCount,
+        cIndexBytes,
+        minX,
+        minY,
+        minZ,
+        spanX,
+        spanY,
+        spanZ
+      );
+      dataOff = part.nextOff;
+      clamps.push({
+        mode,
+        geometry: part.geometry,
+        edges: part.edges,
+        pivot,
+        axis,
+        maxAngle,
+      });
+    }
+
+    return {
+      geometry: primary.geometry,
+      edges: primary.edges,
+      clamps,
+    };
+  }
+
   const headerBytes = version >= 2 ? 80 : 48;
   const primary = readMeshPart(
     raw,

@@ -93,6 +93,21 @@ function actuatorExtension(elapsed) {
   return 0;
 }
 
+/**
+ * Crisp mechanical clamping cycle for the Spacer LineSpider's dual C-clamp jaws:
+ * smooth open dwell -> decisive clamp close -> hold clamped -> smooth release open.
+ */
+function clampClosure(elapsed) {
+  const period = 3.2;
+  const t = ((elapsed % period) + period) % period;
+  const smooth = (x) => x * x * (3 - 2 * x);
+  if (t < 0.55) return 0;                                   // Open dwell
+  if (t < 1.25) return smooth((t - 0.55) / 0.70);           // Clamp closed
+  if (t < 2.05) return 1;                                   // Hold clamped
+  if (t < 2.75) return 1 - smooth((t - 2.05) / 0.70);       // Release open
+  return 0;
+}
+
 // Persists each model's animation clock across Omnitrix cycles and page navigations
 // so cycling back to a project resumes seamlessly from its exact last pose.
 const modelElapsedBySrc = new Map();
@@ -198,6 +213,29 @@ export default function PcbHologram({ model, className = '' }) {
     movingGroup.add(movingEdgeLines);
     holder.add(movingGroup);
 
+    // Pre-allocated clamp slots for v3 multi-part clamping holograms (hinged C-clamps + horizontal wheel clamps)
+    const clampSlots = [0, 1, 2, 3].map(() => {
+      const group = new THREE.Group();
+      const cMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      cMesh.visible = false;
+      cMesh.renderOrder = 1;
+      const cEdges = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
+      cEdges.visible = false;
+      cEdges.renderOrder = 2;
+      group.add(cMesh);
+      group.add(cEdges);
+      holder.add(group);
+      return {
+        group,
+        mesh: cMesh,
+        edges: cEdges,
+        mode: 0,
+        pivot: new THREE.Vector3(),
+        axis: new THREE.Vector3(1, 0, 0),
+        maxAngle: 0,
+      };
+    });
+
     scene.add(holder);
 
     let inViewport = true;
@@ -233,6 +271,7 @@ export default function PcbHologram({ model, className = '' }) {
 
     let activeSrc = null;
     let activeStroke = null;
+    let activeClampCount = 0;
     let loadToken = 0;
     let currentElapsed = 0;
     let lastFrameTime = performance.now();
@@ -259,6 +298,39 @@ export default function PcbHologram({ model, className = '' }) {
         holder.rotation.set(rotX, rotY, rotZ);
         holder.position.y = baseY + Math.sin(elapsed * 1.5) * 0.065;
         holder.position.x = Math.sin(elapsed * 0.9) * 0.04;
+      } else if (mode === 'linespider') {
+        movingGroup.position.set(0, 0, 0);
+        const bite = clampClosure(elapsed);
+        for (let i = 0; i < activeClampCount; i++) {
+          const slot = clampSlots[i];
+          if (slot.mode === 1) {
+            slot.group.quaternion.identity();
+            slot.group.position.set(
+              slot.pivot.x + slot.axis.x * slot.maxAngle * bite,
+              slot.pivot.y + slot.axis.y * slot.maxAngle * bite,
+              slot.pivot.z + slot.axis.z * slot.maxAngle * bite
+            );
+          } else {
+            slot.group.position.copy(slot.pivot);
+            slot.group.quaternion.setFromAxisAngle(slot.axis, slot.maxAngle * bite);
+          }
+        }
+        // Elevated 3/4 view showing top FULCRUM AIR branding, side CSR-TWIN logo, wheels & clamping arms
+        const rotY = -0.52 + Math.sin(elapsed * 0.72) * 0.54;
+        const rotX = 0.36 + Math.sin(elapsed * 0.95 + 0.4) * 0.09;
+        const rotZ = Math.sin(elapsed * 0.68) * 0.035;
+        holder.rotation.set(rotX, rotY, rotZ);
+        holder.position.y = baseY + Math.sin(elapsed * 1.4) * 0.045;
+        holder.position.x = Math.sin(elapsed * 0.85) * 0.03;
+      } else if (mode === 'rover') {
+        movingGroup.position.set(0, 0, 0);
+        const phase = elapsed * 0.78;
+        const rotY = -0.65 + phase - 0.16 * Math.sin(2 * phase);
+        const rotX = 0.24 + Math.sin(elapsed * 1.05) * 0.05;
+        const rotZ = Math.sin(elapsed * 0.75) * 0.03;
+        holder.rotation.set(rotX, rotY, rotZ);
+        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.045;
+        holder.position.x = Math.sin(elapsed * 0.85) * 0.03;
       } else if (mode === 'turntable') {
         movingGroup.position.set(0, 0, 0);
         const phase = elapsed * 0.85;
@@ -306,6 +378,11 @@ export default function PcbHologram({ model, className = '' }) {
         movingMesh.visible = false;
         movingEdgeLines.visible = false;
         activeStroke = null;
+        activeClampCount = 0;
+        for (const slot of clampSlots) {
+          slot.mesh.visible = false;
+          slot.edges.visible = false;
+        }
         return;
       }
 
@@ -328,6 +405,35 @@ export default function PcbHologram({ model, className = '' }) {
             movingGroup.position.set(0, 0, 0);
           }
 
+          if (loaded.clamps?.length) {
+            activeClampCount = Math.min(loaded.clamps.length, clampSlots.length);
+            for (let i = 0; i < clampSlots.length; i++) {
+              const slot = clampSlots[i];
+              if (i < activeClampCount) {
+                const c = loaded.clamps[i];
+                slot.mode = c.mode || 0;
+                slot.mesh.geometry = c.geometry;
+                slot.edges.geometry = c.edges;
+                slot.mesh.visible = true;
+                slot.edges.visible = true;
+                slot.pivot.set(c.pivot[0], c.pivot[1], c.pivot[2]);
+                slot.group.position.copy(slot.pivot);
+                slot.axis.set(c.axis[0], c.axis[1], c.axis[2]).normalize();
+                slot.maxAngle = c.maxAngle;
+                slot.group.quaternion.identity();
+              } else {
+                slot.mesh.visible = false;
+                slot.edges.visible = false;
+              }
+            }
+          } else {
+            activeClampCount = 0;
+            for (const slot of clampSlots) {
+              slot.mesh.visible = false;
+              slot.edges.visible = false;
+            }
+          }
+
           currentElapsed = modelElapsedBySrc.get(nextSrc) || 0;
           lastFrameTime = performance.now();
 
@@ -341,6 +447,22 @@ export default function PcbHologram({ model, className = '' }) {
                   activeStroke[2] * 0.55
                 );
               }
+            } else if (cfg?.motion === 'linespider') {
+              holder.rotation.set(0.36, -0.52, 0);
+              for (let i = 0; i < activeClampCount; i++) {
+                const slot = clampSlots[i];
+                if (slot.mode === 1) {
+                  slot.group.position.set(
+                    slot.pivot.x + slot.axis.x * slot.maxAngle * 0.5,
+                    slot.pivot.y + slot.axis.y * slot.maxAngle * 0.5,
+                    slot.pivot.z + slot.axis.z * slot.maxAngle * 0.5
+                  );
+                } else {
+                  slot.group.quaternion.setFromAxisAngle(slot.axis, slot.maxAngle * 0.45);
+                }
+              }
+            } else if (cfg?.motion === 'rover') {
+              holder.rotation.set(0.28, -0.65, 0);
             } else {
               holder.rotation.set(-0.38, 0.32, 0);
             }
