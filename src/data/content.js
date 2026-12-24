@@ -70,9 +70,9 @@ export const gallery = [
 export const projects = [
   {
     id: 'actuator-controller',
-    title: 'Spacer LineSpider Electronics',
-    heading: 'Spacer LineSpider Electronics',
-    desc: 'Multi-board electronics architecture for an autonomous power-line robot: 4-channel actuator controller, power distribution, and communications breakout PCBs',
+    title: 'Powerline Robot Electronics',
+    heading: 'Powerline Robot Electronics',
+    desc: 'Multi-board electronics architecture for a teleoperated power-line robot: 4-channel actuator controller, power distribution, and communications breakout PCBs',
     tech: ['Altium', 'Teensy 4.1', 'CAN', 'RS-485', 'C/C++'],
     model: {
       src: '/models/linespider.hbin',
@@ -88,8 +88,8 @@ export const projects = [
     },
     decisions: [
       {
-        title: "Dev board shield vs. bare MCU",
-        chose: "A development board with my PCB built as a shield around it.",
+        title: "Dev boards vs. bare MCU",
+        chose: "Development board with my PCB as a shield around it.",
         why: "The deadline for a working MVP for the motor controller was tight. Using a dev board took away the work of routing the MCU and implementing CAN controller, ADC, etc. This allowed me to get a working prototype finished before the end of my internship term. ",
       },
       {
