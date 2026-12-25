@@ -47,13 +47,19 @@
           var p = '/models/linespider.hbin';
           window.__hbinPreload = { src: p, raw: fetchGunzip(p) };
         } else {
-          var m = path.match(/^\/projects\/(buck-converter|battery-pack-boards)\/?$/);
-          if (m) {
-            var id = m[1];
+          var CAD_PRELOAD_MAP = {
+            buck: 'buck-converter',
+            'buck-converter': 'buck-converter',
+            bms: 'battery-pack-boards',
+            'battery-pack-boards': 'battery-pack-boards',
+          };
+          var m = path.match(/^\/(?:projects\/)?([^/]+)\/?$/);
+          var cadId = m && CAD_PRELOAD_MAP[m[1]];
+          if (cadId) {
             window.__cadPreload = {
-              projectId: id,
+              projectId: cadId,
               kind: 'pcb',
-              raw: fetchGunzip('/cad-baked/' + id + '/pcb.json.gz'),
+              raw: fetchGunzip('/cad-baked/' + cadId + '/pcb.json.gz'),
             };
           }
         }

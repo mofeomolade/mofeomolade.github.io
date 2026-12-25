@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { ArrowUpRightIcon, GithubIcon, LinkedinIcon, MailIcon, OmnitrixIcon } from './components/icons';
 import Starfield from './components/Starfield';
 import { TransitionProvider } from './components/TransitionProvider';
@@ -23,6 +23,28 @@ function ScrollToTop() {
 function HomeRoute() {
   useDocumentTitle('');
   return <Home />;
+}
+
+const LEGACY_SLUGS = {
+  'actuator-controller': 'linespider',
+  'powerline-robot': 'linespider',
+  'battery-pack-boards': 'bms',
+  'buck-converter': 'buck',
+  drivetrain: 'rover',
+};
+
+function LegacyProjectRedirect() {
+  const { id } = useParams();
+  const nextId = id ? LEGACY_SLUGS[id] || id : '';
+  return <Navigate to={nextId ? `/${nextId}` : '/'} replace />;
+}
+
+function ProjectRoute() {
+  const { id } = useParams();
+  if (id && LEGACY_SLUGS[id]) {
+    return <Navigate to={`/${LEGACY_SLUGS[id]}`} replace />;
+  }
+  return <ProjectDetail />;
 }
 
 const openExternal = (url) => {
@@ -115,7 +137,8 @@ function AppShell() {
           <Routes>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/projects" element={<Navigate to="/" replace />} />
-            <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/projects/:id" element={<LegacyProjectRedirect />} />
+            <Route path="/:id" element={<ProjectRoute />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

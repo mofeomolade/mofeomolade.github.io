@@ -9,11 +9,11 @@ import { loadCadAsset, prefetchCadProject } from './cad/cadLoader';
 
 /**
  * Classic Omnitrix-style Ben 10 alien silhouettes paired to each hardware project:
- * - actuator-controller  -> Four Arms (4-channel drive)
- * - pid-robot            -> XLR8 (high-speed wheeled balancing)
- * - buck-converter       -> Feedback (energy regulation & voltage feedback loop)
- * - battery-pack-boards  -> Buzzshock (living rechargeable battery cell)
- * - drivetrain           -> Cannonbolt (armored all-terrain rolling rover)
+ * - linespider -> Four Arms (4-channel drive)
+ * - pid-robot  -> XLR8 (high-speed wheeled balancing)
+ * - buck       -> Feedback (energy regulation & voltage feedback loop)
+ * - bms        -> Buzzshock (living rechargeable battery cell)
+ * - rover      -> Cannonbolt (armored all-terrain rolling rover)
  */
 function ProjectHoloIcon({ id, size = 38, className = '' }) {
   const silhouette = {
@@ -28,7 +28,7 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
   };
 
   switch (id) {
-    case 'actuator-controller':
+    case 'linespider':
       // Four Arms — broad-shouldered 4-armed silhouette with forearm spikes & 2-toed stance
       return (
         <svg {...silhouette}>
@@ -44,7 +44,7 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
         </svg>
       );
 
-    case 'buck-converter':
+    case 'buck':
       // Feedback — Omniverse silhouette with sweeping antennae, massive plug fists & two-prong tail
       return (
         <svg {...silhouette}>
@@ -61,7 +61,7 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
         </svg>
       );
 
-    case 'battery-pack-boards':
+    case 'bms':
       // Buzzshock — Omniverse silhouette (battery terminal cap, angular head & chin, shoulder/wrist bolts, 2-claw pincers & spike legs)
       return (
         <svg {...silhouette}>
@@ -69,7 +69,7 @@ function ProjectHoloIcon({ id, size = 38, className = '' }) {
         </svg>
       );
 
-    case 'drivetrain':
+    case 'rover':
       // Cannonbolt — traced directly from reference (arched shoulder domes, chunky clawed arms, stout stance & clawed feet)
       return (
         <svg {...silhouette}>
@@ -106,6 +106,11 @@ function makeWedgePath(rInner, rOuter, startDeg, endDeg) {
     `A ${rInner} ${rInner} 0 ${large} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
     'Z',
   ].join(' ');
+}
+
+function getCadId(project) {
+  if (!project?.cad) return null;
+  return typeof project.cad === 'string' ? project.cad : project.id;
 }
 
 /**
@@ -224,8 +229,9 @@ export default function OmnitrixDial({ projects }) {
       if (cancelled) return;
       loadProjectDetail().catch(() => {});
       for (const p of projects) {
-        if (p.cad) {
-          prefetchCadProject(p.id, { includeSch: true });
+        const cadId = getCadId(p);
+        if (cadId) {
+          prefetchCadProject(cadId, { includeSch: true });
         }
       }
     };
@@ -249,8 +255,9 @@ export default function OmnitrixDial({ projects }) {
   const prefetchProject = useCallback((project) => {
     if (!project) return;
     loadProjectDetail().catch(() => {});
-    if (project.cad) {
-      prefetchCadProject(project.id, { includeSch: true });
+    const cadId = getCadId(project);
+    if (cadId) {
+      prefetchCadProject(cadId, { includeSch: true });
     } else if (project.gallery?.[0]?.src) {
       preloadImage(project.gallery[0].src);
     }
@@ -262,7 +269,7 @@ export default function OmnitrixDial({ projects }) {
 
   // Immediately warm CAD payload & ProjectDetail chunk whenever a CAD project becomes active
   useEffect(() => {
-    if (activeProject?.cad) {
+    if (getCadId(activeProject)) {
       prefetchProject(activeProject);
     }
   }, [activeProject, prefetchProject]);
@@ -273,14 +280,15 @@ export default function OmnitrixDial({ projects }) {
       finishBootImmediately();
       const detailPromise = loadProjectDetail().catch(() => {});
       let waitFor = detailPromise;
-      if (project?.cad) {
-        const pcbPromise = loadCadAsset(project.id, 'pcb').catch(() => {});
-        prefetchCadProject(project.id, { includeSch: true });
+      const cadId = getCadId(project);
+      if (cadId) {
+        const pcbPromise = loadCadAsset(cadId, 'pcb').catch(() => {});
+        prefetchCadProject(cadId, { includeSch: true });
         waitFor = Promise.all([detailPromise, pcbPromise]);
       } else if (project?.gallery?.[0]?.src) {
         preloadImage(project.gallery[0].src);
       }
-      transformTo(`/projects/${project.id}`, { waitFor });
+      transformTo(`/${project.id}`, { waitFor });
     },
     [finishBootImmediately, transformTo]
   );

@@ -38,7 +38,8 @@ export default function ProjectDetail() {
 
   if (!project) return <NotFound />;
 
-  const hasCad = Boolean(project.cad);
+  const cadId = typeof project.cad === 'string' ? project.cad : project.cad ? project.id : null;
+  const hasCad = Boolean(cadId);
   const hasGallery = !hasCad && project.gallery.length > 0;
   const hasDecisions = project.decisions?.length > 0;
   const improvements = project.improvements || [];
@@ -119,7 +120,7 @@ export default function ProjectDetail() {
       {(hasCad || hasGallery) && (
         <div className="mb-14 md:mb-16">
           {hasCad ? (
-            <PcbCadViewer key={project.id} projectId={project.id} title={project.title} />
+            <PcbCadViewer key={project.id} projectId={cadId} title={project.title} />
           ) : (
             <ProjectGallery key={project.id} items={project.gallery} title={project.title} />
           )}

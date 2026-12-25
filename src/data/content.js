@@ -69,7 +69,7 @@ export const gallery = [
  */
 export const projects = [
   {
-    id: 'actuator-controller',
+    id: 'linespider',
     title: 'Spacer LineSpider Electronics',
     heading: 'Spacer LineSpider Electronics',
     desc: 'Multi-board electronics architecture for a teleoperated powerline robot: 4-channel actuator controller, power distribution, and communications breakout PCBAs',
@@ -129,12 +129,12 @@ export const projects = [
     ],
   },
   {
-    id: 'battery-pack-boards',
+    id: 'bms',
     title: 'Battery Management System',
     heading: 'Battery Management System',
     desc: 'BMS daughterboards for the 588V tractive battery pack of a Formula SAE Electric car',
     tech: ['Altium', 'LTspice', 'ADBMS',],
-    cad: true,
+    cad: 'battery-pack-boards',
     model: {
       src: '/models/battery-pack-boards.hbin',
       motion: 'top-showcase',
@@ -180,13 +180,13 @@ export const projects = [
     ],
   },
   {
-    id: 'buck-converter',
+    id: 'buck',
     title: '5V Buck Converter',
     heading: '5V Buck Converter',
     desc: 'Asynchronous buck converter stepping a 6S LiPo input down to 5V at 85% efficiency',
     repo: 'https://github.com/mofeomolade/6S-LiPo-Buck',
     tech: ['Altium', 'LTspice'],
-    cad: true,
+    cad: 'buck-converter',
     model: {
       src: '/models/buck-converter.hbin',
       motion: 'top-showcase',
@@ -250,7 +250,7 @@ export const projects = [
     ],
   },
   {
-    id: 'drivetrain',
+    id: 'rover',
     title: 'Autonomous Rover Electronics',
     heading: 'Autonomous Rover Electronics',
     desc: 'Initial electrical architecture, power budgeting, motor-control prototyping, and Nucleo-F446RE shield PCB design for a 6-wheel autonomous test rover',
