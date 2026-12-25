@@ -215,6 +215,11 @@ export const projects = [
         why: "The 100 kHz switching node can affect sensitive analog components, so I clustered these parts in the bottom right of the board away from the switching node. This physical distance helps to minimize the impact of high frequency switching on the control loop.",
       },
       {
+        title: "Switching Node Loop Area",
+        chose: "Tuned placement of inductor, MOSFET, and diode to minimize area",
+        why: "Having a large loop are introduces parasitic inductance and capacitance which severly reduces efficiency and increasing EMI. Since keeping th eboard compact was a goal, I had to take a lot of time finding ways to creatively place the key components of the power stage. ",
+      },
+      {
         title: "2-layer vs. 4-layer PCB stackup",
         chose: "4-layer",
         why: "Signal integrity is crucial, so maintaining an unobstructed GND return path on an adjacent layer for every trace is important. Routing on 4 layers makes it significantly easier to achieve this, and the additional cost isn't a factor. Thermal regulation is also very important for a buck converter in continuous operation. With a 4-layer board, I was able to have two dedicated GND planes (layers 2 and 4). These large copper pours, paired with GND stitching, help with thermal dissipation.",
