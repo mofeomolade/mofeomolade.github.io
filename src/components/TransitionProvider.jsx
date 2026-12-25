@@ -1,39 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { OmnitrixIcon } from './icons';
 import { TransitionContext } from '../hooks';
 
-function measureOmnitrixCoreOffset() {
-  const el = document.querySelector('[data-omnitrix-core="true"]');
-  if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  return {
-    dx: rect.left + rect.width / 2 - window.innerWidth / 2,
-    dy: rect.top + rect.height / 2 - window.innerHeight / 2,
-  };
-}
-
 /**
- * Unified subtle Omnitrix spatial transition:
- * - 'enter' (Home -> Project): Omnitrix dial lifts cleanly UP from the hologram's core into
- *   screen center with a soft emerald pulse, swaps the route, and dissolves to reveal the project.
- * - 'return' (Project -> Home): Omnitrix dial locks at screen center, navigates home, then
- *   glides smoothly DOWN and tilts back into the exact position of the hologram's core dial.
+ * Quiet, muted crossfade transition between Home and Project pages.
+ * Briefly dips through the page background color to hide the route swap cleanly
+ * and optionally waits briefly (capped) for route/CAD prefetch so the destination
+ * renders hydrated on its very first painted frame.
  */
 export function TransitionProvider({ children }) {
   const navigate = useNavigate();
-  const [transition, setTransition] = useState({
-    mode: null,
-    stage: 'idle', // 'idle' | 'init' | 'closing' | 'opening'
-    offset: { dx: 0, dy: 0 },
-    hasCoreTarget: false,
-  });
+  const [stage, setStage] = useState('idle'); // 'idle' | 'init' | 'closing' | 'opening'
 
   const busyRef = useRef(false);
   const timersRef = useRef([]);
   const rafsRef = useRef([]);
+  const cancelledRef = useRef(false);
 
   const clearScheduled = () => {
     timersRef.current.forEach(clearTimeout);
@@ -42,10 +25,16 @@ export function TransitionProvider({ children }) {
     rafsRef.current = [];
   };
 
-  useEffect(() => () => clearScheduled(), []);
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+      clearScheduled();
+    },
+    []
+  );
 
   const transformTo = useCallback(
-    (to, mode = 'enter') => {
+    (to, options) => {
       if (busyRef.current) return;
 
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -53,167 +42,58 @@ export function TransitionProvider({ children }) {
         return;
       }
 
+      const waitFor =
+        options && typeof options === 'object' && options.waitFor ? options.waitFor : null;
+
       busyRef.current = true;
       clearScheduled();
-
-      if (mode === 'enter') {
-        const core = measureOmnitrixCoreOffset();
-        setTransition({
-          mode: 'enter',
-          stage: 'init',
-          offset: core || { dx: 0, dy: 0 },
-          hasCoreTarget: Boolean(core),
-        });
-
-        const r1 = requestAnimationFrame(() => {
-          const r2 = requestAnimationFrame(() => {
-            setTransition((prev) => ({ ...prev, stage: 'closing' }));
-          });
-          rafsRef.current.push(r2);
-        });
-        rafsRef.current.push(r1);
-
-        const tSwap = setTimeout(() => {
-          navigate(to);
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        }, 320);
-
-        const tOpen = setTimeout(() => {
-          setTransition((prev) => ({ ...prev, stage: 'opening' }));
-        }, 360);
-
-        const tDone = setTimeout(() => {
-          setTransition({
-            mode: null,
-            stage: 'idle',
-            offset: { dx: 0, dy: 0 },
-            hasCoreTarget: false,
-          });
-          busyRef.current = false;
-        }, 680);
-
-        timersRef.current = [tSwap, tOpen, tDone];
-        return;
-      }
-
-      // mode === 'return' (Project -> Home)
-      setTransition({
-        mode: 'return',
-        stage: 'init',
-        offset: { dx: 0, dy: 0 },
-        hasCoreTarget: false,
-      });
+      setStage('init');
 
       const r1 = requestAnimationFrame(() => {
         const r2 = requestAnimationFrame(() => {
-          setTransition((prev) => ({ ...prev, stage: 'closing' }));
+          setStage('closing');
         });
         rafsRef.current.push(r2);
       });
       rafsRef.current.push(r1);
 
-      const tSwap = setTimeout(() => {
+      const finishSwap = () => {
+        if (cancelledRef.current) return;
         navigate(to);
         window.scrollTo({ top: 0, behavior: 'instant' });
-      }, 260);
 
-      const tOpen = setTimeout(() => {
-        // Measure the live hologram core now that Home has mounted
-        const r3 = requestAnimationFrame(() => {
-          const core = measureOmnitrixCoreOffset();
-          setTransition({
-            mode: 'return',
-            stage: 'opening',
-            offset: core || { dx: 0, dy: 0 },
-            hasCoreTarget: Boolean(core),
-          });
-        });
-        rafsRef.current.push(r3);
-      }, 300);
+        const tOpen = setTimeout(() => {
+          setStage('opening');
+        }, 30);
 
-      const tDone = setTimeout(() => {
-        setTransition({
-          mode: null,
-          stage: 'idle',
-          offset: { dx: 0, dy: 0 },
-          hasCoreTarget: false,
-        });
-        busyRef.current = false;
-      }, 720);
+        const tDone = setTimeout(() => {
+          setStage('idle');
+          busyRef.current = false;
+        }, 240);
 
-      timersRef.current = [tSwap, tOpen, tDone];
+        timersRef.current.push(tOpen, tDone);
+      };
+
+      const minClose = new Promise((resolve) => {
+        const t = setTimeout(resolve, 150);
+        timersRef.current.push(t);
+      });
+
+      if (waitFor) {
+        const cappedWait = Promise.race([
+          Promise.resolve(waitFor).catch(() => {}),
+          new Promise((resolve) => {
+            const t = setTimeout(resolve, 380);
+            timersRef.current.push(t);
+          }),
+        ]);
+        Promise.all([minClose, cappedWait]).then(finishSwap);
+      } else {
+        minClose.then(finishSwap);
+      }
     },
     [navigate]
   );
-
-  const { mode, stage, offset, hasCoreTarget } = transition;
-
-  const getEmblemStyle = () => {
-    if (mode === 'enter') {
-      if (stage === 'init') {
-        return hasCoreTarget
-          ? {
-              transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1) rotate(0deg)`,
-              opacity: 1,
-              transition: 'none',
-            }
-          : {
-              transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(0.7) rotate(-20deg)',
-              opacity: 0,
-              transition: 'none',
-            };
-      }
-      if (stage === 'closing') {
-        return {
-          transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.06) rotate(0deg)',
-          opacity: 1,
-          transition:
-            'transform 310ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out',
-        };
-      }
-      // opening -> reveal project page
-      return {
-        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.36) rotate(0deg)',
-        opacity: 0,
-        transition:
-          'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
-      };
-    }
-
-    // mode === 'return' (identical transform function list across all stages for smooth GPU interpolation)
-    if (stage === 'init') {
-      return {
-        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.28) rotate(-18deg)',
-        opacity: 0,
-        transition: 'none',
-      };
-    }
-    if (stage === 'closing') {
-      return {
-        transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(1.04) rotate(0deg)',
-        opacity: 1,
-        transition:
-          'transform 250ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out',
-      };
-    }
-    // opening -> glide cleanly down & tilt directly into the hologram's Omnitrix core, fading out before unmount
-    return hasCoreTarget
-      ? {
-          transform: `translate3d(${offset.dx}px, ${offset.dy}px, 0) rotateX(62deg) scale(1) rotate(0deg)`,
-          opacity: 0,
-          transition:
-            'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 210ms ease-out 130ms',
-        }
-      : {
-          transform: 'translate3d(0, 0, 0) rotateX(0deg) scale(0.65) rotate(0deg)',
-          opacity: 0,
-          transition:
-            'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease-out',
-        };
-  };
-
-  const veilOpacity = stage === 'closing' ? 'opacity-100' : 'opacity-0';
-  const ringVisible = stage === 'closing';
 
   return (
     <TransitionContext.Provider value={transformTo}>
@@ -223,35 +103,12 @@ export function TransitionProvider({ children }) {
         createPortal(
           <div
             aria-hidden="true"
-            className="fixed inset-0 z-[110] pointer-events-none overflow-hidden flex items-center justify-center"
-            style={{ perspective: '900px' }}
-          >
-            {/* Subtle dark-emerald cosmic veil */}
-            <div
-              className={`absolute inset-0 bg-[#030705] transition-opacity duration-[350ms] ease-out ${veilOpacity}`}
-            />
-
-            {/* Floating Omnitrix core emblem traveling between hologram dial <-> screen center */}
-            <div
-              className="relative flex items-center justify-center will-change-transform"
-              style={getEmblemStyle()}
-            >
-              {/* Subtle glowing emerald pulse ring at peak */}
-              <span
-                className={`absolute w-36 h-36 rounded-full border border-[#4ade80]/55 shadow-[0_0_36px_rgba(74,222,128,0.38)] transition-all duration-[350ms] ease-out ${
-                  ringVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
-                }`}
-              />
-              {/* Matches exact 104px core dial footprint of the Omnitrix hologram */}
-              <div className="flex items-center justify-center w-[104px] h-[104px] rounded-full bg-[#05090d] border border-[#52ff6a]/55 shadow-[0_0_40px_rgba(82,255,106,0.38)]">
-                <OmnitrixIcon
-                  size={88}
-                  active
-                  className="text-[#52ff6a] drop-shadow-[0_0_14px_rgba(82,255,106,0.75)]"
-                />
-              </div>
-            </div>
-          </div>,
+            className={`fixed inset-0 z-[110] pointer-events-none bg-[#040608] transition-opacity ease-out ${
+              stage === 'closing'
+                ? 'opacity-100 duration-150'
+                : 'opacity-0 duration-200'
+            }`}
+          />,
           document.body
         )}
     </TransitionContext.Provider>

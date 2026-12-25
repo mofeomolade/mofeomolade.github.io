@@ -47,7 +47,11 @@ export default function PcbCadViewer({ projectId, title }) {
     if (manifest?.has3d) return '3d';
     return 'pcb';
   });
-  const [hasOpened3d, setHasOpened3d] = useState(() => !manifest?.hasPcb && !manifest?.hasSch && Boolean(manifest?.has3d));
+  const [hasOpened3d, setHasOpened3d] = useState(
+    () => !manifest?.hasPcb && !manifest?.hasSch && Boolean(manifest?.has3d)
+  );
+  // Defer mounting the hidden offscreen schematic canvas by 1 frame so the visible PCB canvas paints first
+  const [mountSchCanvas, setMountSchCanvas] = useState(() => !manifest?.hasPcb && Boolean(manifest?.hasSch));
 
   // Hydrate PCB & Schematic synchronously from in-memory prefetch cache (0ms first frame!)
   const [pcbData, setPcbData] = useState(() => getCachedCadAsset(projectId, 'pcb'));
@@ -73,11 +77,26 @@ export default function PcbCadViewer({ projectId, title }) {
 
   const selectTab = (nextTab) => {
     setTab(nextTab);
+    if (nextTab === 'sch') {
+      setMountSchCanvas(true);
+    }
     if (nextTab === '3d') {
       setHasOpened3d(true);
       setView3d('iso');
     }
   };
+
+  useEffect(() => {
+    if (!manifest?.hasSch || mountSchCanvas || !schData) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setMountSchCanvas(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [manifest?.hasSch, mountSchCanvas, schData]);
 
   // Load PCB + Schematic in parallel immediately if not already hydrated from Home prefetch
   useEffect(() => {
@@ -139,11 +158,11 @@ export default function PcbCadViewer({ projectId, title }) {
       t3d = setTimeout(() => {
         if (!alive) return;
         if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-          idleId = window.requestIdleCallback(warm3d, { timeout: 2000 });
+          idleId = window.requestIdleCallback(warm3d, { timeout: 800 });
         } else {
           warm3d();
         }
-      }, 350);
+      }, 120);
     }
 
     return () => {
@@ -357,7 +376,7 @@ export default function PcbCadViewer({ projectId, title }) {
           </div>
         )}
 
-        {/* SCHEMATIC LAYER (pre-rendered offscreen as soon as schData resolves -> 0ms switch!) */}
+        {/* SCHEMATIC LAYER (mounted right after first PCB frame -> 0ms tab switch without slowing initial paint) */}
         {manifest.hasSch && (
           <div
             aria-hidden={tab !== 'sch'}
@@ -365,7 +384,7 @@ export default function PcbCadViewer({ projectId, title }) {
               tab === 'sch' ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'
             }`}
           >
-            {activeSheet ? (
+            {activeSheet && (mountSchCanvas || tab === 'sch') ? (
               <SchCanvas ref={schRef} sheet={activeSheet} />
             ) : schLoading && tab === 'sch' ? (
               <div className="w-full h-full flex items-center justify-center">

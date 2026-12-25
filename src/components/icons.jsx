@@ -21,7 +21,7 @@ const Svg = ({ size = 24, fill = 'none', children, ...props }) => (
 /**
  * Minimalist geometric Omnitrix hourglass emblem.
  * - `base`: clean circular emblem matching the browser favicon (no outer dial ticks/lines)
- * - default: full Omnitrix dial with outer bezel and cardinal ticks for the hologram core & transition
+ * - default: full Omnitrix dial with outer bezel and cardinal ticks for the hologram core
  */
 export const OmnitrixIcon = ({
   size = 20,

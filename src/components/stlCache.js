@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { assetUrl } from '../utils';
 
 const assetCache = new Map();
+const decodedCache = new Map();
+
+export function getCachedBoardGeometry(modelConfig) {
+  const src = modelConfig?.src;
+  return src ? decodedCache.get(src) || null : null;
+}
 
 function pad4(n) {
   return (n + 3) & ~3;
@@ -220,13 +226,32 @@ export function loadBoardGeometry(modelConfig) {
   if (!src) return Promise.resolve(null);
   if (assetCache.has(src)) return assetCache.get(src);
 
-  const promise = fetch(assetUrl(src))
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.arrayBuffer();
+  const preload =
+    typeof window !== 'undefined' && window.__hbinPreload?.src === src
+      ? window.__hbinPreload
+      : null;
+  if (preload) {
+    delete window.__hbinPreload;
+  }
+
+  const fetchRaw = () =>
+    fetch(assetUrl(src))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then(gunzip);
+
+  const rawPromise = preload
+    ? preload.raw.then((raw) => raw || fetchRaw())
+    : fetchRaw();
+
+  const promise = rawPromise
+    .then((raw) => {
+      const decoded = decodeHbin(raw);
+      decodedCache.set(src, decoded);
+      return decoded;
     })
-    .then(gunzip)
-    .then(decodeHbin)
     .catch((err) => {
       assetCache.delete(src);
       throw err;

@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ArrowUpRightIcon, GithubIcon, LinkedinIcon, MailIcon, OmnitrixIcon } from './components/icons';
 import Starfield from './components/Starfield';
 import { TransitionProvider } from './components/TransitionProvider';
-import { bootState } from './bootState';
 import { useDocumentTitle, useTransformNavigate } from './hooks';
 import { asset, loadNotFound, loadProjectDetail } from './utils';
 import Home from './pages/Home';
@@ -21,9 +20,9 @@ function ScrollToTop() {
   return null;
 }
 
-function HomeRoute({ onBootStateChange }) {
+function HomeRoute() {
   useDocumentTitle('');
-  return <Home onBootStateChange={onBootStateChange} />;
+  return <Home />;
 }
 
 const openExternal = (url) => {
@@ -39,13 +38,6 @@ function AppShell() {
   const transformTo = useTransformNavigate();
   const isHome = pathname === '/';
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [homeChromeReady, setHomeChromeReady] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-    return bootState.done;
-  });
-
-  const chromeVisible = !isHome || homeChromeReady;
 
   const handleGoHome = () => {
     if (!isHome) {
@@ -59,11 +51,7 @@ function AppShell() {
       <ScrollToTop />
 
       {/* Minimal cosmic header */}
-      <header
-        className={`sticky top-0 z-40 border-b border-white/[0.05] bg-[#040608]/75 backdrop-blur-xl transition-opacity duration-500 ${
-          chromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      >
+      <header className="sticky top-0 z-40 border-b border-white/[0.05] bg-[#040608]/75 backdrop-blur-xl">
         <div className={`${wrap} h-16 flex items-center justify-between gap-4`}>
           {isHome ? (
             <div className="inline-flex items-center gap-2.5 text-white select-none">
@@ -125,7 +113,7 @@ function AppShell() {
           }
         >
           <Routes>
-            <Route path="/" element={<HomeRoute onBootStateChange={setHomeChromeReady} />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/projects" element={<Navigate to="/" replace />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="*" element={<NotFound />} />
@@ -134,11 +122,7 @@ function AppShell() {
       </main>
 
       {/* Quiet minimal footer — buttons avoid Chrome's bottom-left URL preview popup on hover */}
-      <footer
-        className={`relative z-10 border-t border-white/[0.05] transition-opacity duration-500 ${
-          chromeVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      >
+      <footer className="relative z-10 border-t border-white/[0.05]">
         <div className={`${wrap} py-6 flex items-center gap-4 text-xs text-neutral-500`}>
           <div className="flex items-center gap-5">
             <button

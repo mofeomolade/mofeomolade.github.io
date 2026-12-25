@@ -78,6 +78,12 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
   const fitScaleRef = useRef(1);
   const dragRef = useRef({ active: false, x: 0, y: 0, pointers: new Map(), pinchDist: 0 });
   const rafRef = useRef(0);
+  const visibleLayersRef = useRef(visibleLayers);
+  const didMountRef = useRef(false);
+
+  useLayoutEffect(() => {
+    visibleLayersRef.current = visibleLayers;
+  }, [visibleLayers]);
 
   const syncTouchAction = useCallback(() => {
     const el = containerRef.current;
@@ -103,6 +109,24 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       }
       return map;
     };
+    // Group tracks by layer and quantized trace width so thousands of traces draw in ~5 stroke() calls
+    const trackBatchesByLayer = new Map();
+    for (const item of p.tracks || []) {
+      const lid = item[0];
+      let widthMap = trackBatchesByLayer.get(lid);
+      if (!widthMap) {
+        widthMap = new Map();
+        trackBatchesByLayer.set(lid, widthMap);
+      }
+      const wKey = Math.round((item[5] || 0.12) * 100) / 100;
+      let list = widthMap.get(wKey);
+      if (!list) {
+        list = [];
+        widthMap.set(wKey, list);
+      }
+      list.push(item);
+    }
+
     const orderedLayers = [...DRAW_ORDER];
     const colorMap = new Map(Object.entries(LAYER_COLORS));
     for (const l of pcb.layers || []) {
@@ -114,7 +138,7 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       colorMap,
       regionsByLayer: byLayer(p.regions),
       fillsByLayer: byLayer(p.fills),
-      tracksByLayer: byLayer(p.tracks),
+      trackBatchesByLayer,
       arcsByLayer: byLayer(p.arcs),
       padsByLayer: byLayer(p.pads),
     };
@@ -156,9 +180,10 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     const { minX, minY, maxX, maxY } = pcb.bounds;
     const toX = (x) => x - minX;
     const toY = (y) => maxY - y;
+    const curVisible = visibleLayersRef.current;
     const layerVisible = (id) => {
       if (id === 'multi') return true; // Multi-Layer THT pads & vias are always shown
-      return visibleLayers ? visibleLayers[id] !== false : true;
+      return curVisible ? curVisible[id] !== false : true;
     };
     const layerColor = (id) => indexed.colorMap.get(id) || '#94a3b8';
 
@@ -187,7 +212,7 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
       orderedLayers,
       regionsByLayer,
       fillsByLayer,
-      tracksByLayer,
+      trackBatchesByLayer,
       arcsByLayer,
       padsByLayer,
     } = indexed;
@@ -243,16 +268,20 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
         ctx.globalAlpha = 1;
       }
 
-      // C. Tracks
-      const layerTracks = tracksByLayer.get(lid);
-      if (layerTracks) {
+      // C. Tracks (batched by trace width for fast 2D canvas rendering)
+      const layerTrackBatches = trackBatchesByLayer.get(lid);
+      if (layerTrackBatches) {
         ctx.strokeStyle = color;
         ctx.globalAlpha = 0.94;
-        for (const [, x1, y1, x2, y2, width] of layerTracks) {
-          ctx.lineWidth = Math.max(width || 0.12, 0.7 / scale);
+        const minLineWidth = 0.7 / scale;
+        for (const [wKey, batch] of layerTrackBatches) {
+          ctx.lineWidth = Math.max(wKey, minLineWidth);
           ctx.beginPath();
-          ctx.moveTo(toX(x1), toY(y1));
-          ctx.lineTo(toX(x2), toY(y2));
+          for (let i = 0; i < batch.length; i++) {
+            const tr = batch[i];
+            ctx.moveTo(toX(tr[1]), toY(tr[2]));
+            ctx.lineTo(toX(tr[3]), toY(tr[4]));
+          }
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -273,40 +302,77 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
         }
       }
 
-      // E. Pads on this layer
+      // E. Pads on this layer (fast path for unrotated pads + batched drill holes)
       const layerPads = padsByLayer.get(lid);
       if (layerPads) {
-        for (const [, x, y, sx, sy, shape, rot, hole] of layerPads) {
-          ctx.save();
-          ctx.translate(toX(x), toY(y));
-          if (rot) ctx.rotate((-rot * Math.PI) / 180);
-          ctx.fillStyle = lid === 'multi' ? '#38bdf8' : color;
-          drawPadShape(ctx, shape, sx, sy);
-          if (hole > 0) {
+        ctx.fillStyle = lid === 'multi' ? '#38bdf8' : color;
+        let hasHoles = false;
+        for (let i = 0; i < layerPads.length; i++) {
+          const [, x, y, sx, sy, shape, rot, hole] = layerPads[i];
+          if (hole > 0) hasHoles = true;
+          const px = toX(x);
+          const py = toY(y);
+          if (!rot && (shape === 2 || shape === 0 || (shape !== 1 && shape !== 3 && shape !== 9))) {
+            ctx.fillRect(px - sx * 0.5, py - sy * 0.5, sx, sy);
+          } else if (!rot && shape === 1 && Math.abs(sx - sy) < 0.02) {
             ctx.beginPath();
-            ctx.arc(0, 0, hole * 0.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#070a0f';
+            ctx.arc(px, py, sx * 0.5, 0, Math.PI * 2);
             ctx.fill();
+          } else {
+            ctx.save();
+            ctx.translate(px, py);
+            if (rot) ctx.rotate((-rot * Math.PI) / 180);
+            drawPadShape(ctx, shape, sx, sy);
+            ctx.restore();
           }
-          ctx.restore();
+        }
+        if (hasHoles) {
+          ctx.fillStyle = '#070a0f';
+          ctx.beginPath();
+          for (let i = 0; i < layerPads.length; i++) {
+            const [, x, y, , , , , hole] = layerPads[i];
+            if (hole > 0) {
+              const px = toX(x);
+              const py = toY(y);
+              const r = hole * 0.5;
+              ctx.moveTo(px + r, py);
+              ctx.arc(px, py, r, 0, Math.PI * 2);
+            }
+          }
+          ctx.fill();
         }
       }
 
-      // F. Vias (always drawn on multi layer)
+      // F. Vias (batched copper rings + batched drill holes in 2 fill() calls)
       if (lid === 'multi' && p.vias?.length) {
-        for (const [x, y, diam, hole] of p.vias) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        let hasViaHoles = false;
+        for (let i = 0; i < p.vias.length; i++) {
+          const [x, y, diam, hole] = p.vias[i];
+          if (hole > 0) hasViaHoles = true;
           const vx = toX(x);
           const vy = toY(y);
+          const r = diam * 0.5;
+          ctx.moveTo(vx + r, vy);
+          ctx.arc(vx, vy, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        if (hasViaHoles) {
+          ctx.fillStyle = '#070a0f';
           ctx.beginPath();
-          ctx.arc(vx, vy, diam * 0.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#cbd5e1';
-          ctx.fill();
-          if (hole > 0) {
-            ctx.beginPath();
-            ctx.arc(vx, vy, hole * 0.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#070a0f';
-            ctx.fill();
+          for (let i = 0; i < p.vias.length; i++) {
+            const [x, y, , hole] = p.vias[i];
+            if (hole > 0) {
+              const vx = toX(x);
+              const vy = toY(y);
+              const r = hole * 0.5;
+              ctx.moveTo(vx + r, vy);
+              ctx.arc(vx, vy, r, 0, Math.PI * 2);
+            }
           }
+          ctx.fill();
         }
       }
     }
@@ -342,7 +408,7 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     }
 
     ctx.restore();
-  }, [pcb, indexed, visibleLayers]);
+  }, [pcb, indexed]);
 
   const scheduleRender = useCallback(() => {
     if (rafRef.current) return;
@@ -404,12 +470,16 @@ const PcbCanvas = forwardRef(function PcbCanvas({ pcb, visibleLayers }, ref) {
     [fitView, zoomAt]
   );
 
-  // Re-fit synchronously before paint when PCB changes; re-render when layer toggles change
+  // Re-fit synchronously before paint when PCB changes; re-render in place when layer toggles change
   useLayoutEffect(() => {
     fitView();
   }, [pcb, fitView]);
 
   useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
     scheduleRender();
   }, [visibleLayers, scheduleRender]);
 

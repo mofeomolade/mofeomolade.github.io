@@ -37,17 +37,32 @@ export async function loadCadAsset(projectId, kind) {
   const manifest = getCadManifest(projectId);
   const suffix = manifest?.updatedAt ? `?v=${encodeURIComponent(manifest.updatedAt)}` : '';
   const url = `/cad-baked/${projectId}/${kind}.json.gz${suffix}`;
-  const promise = fetch(url)
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.arrayBuffer();
-    })
-    .then(gunzipBuffer)
-    .then((buf) => {
-      const parsed = JSON.parse(new TextDecoder().decode(buf));
-      jsonResolvedCache.set(key, parsed);
-      return parsed;
-    });
+
+  const preload =
+    typeof window !== 'undefined' &&
+    window.__cadPreload?.projectId === projectId &&
+    window.__cadPreload?.kind === kind
+      ? window.__cadPreload
+      : null;
+  if (preload) {
+    delete window.__cadPreload;
+  }
+
+  const fetchRaw = () =>
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then(gunzipBuffer);
+
+  const rawPromise = preload ? preload.raw.then((buf) => buf || fetchRaw()) : fetchRaw();
+
+  const promise = rawPromise.then((buf) => {
+    const parsed = JSON.parse(new TextDecoder().decode(buf));
+    jsonResolvedCache.set(key, parsed);
+    return parsed;
+  });
   jsonPromiseCache.set(key, promise);
   promise.catch(() => jsonPromiseCache.delete(key));
   return promise;

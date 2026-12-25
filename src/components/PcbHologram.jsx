@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { loadBoardGeometry } from './stlCache';
+import { getCachedBoardGeometry, loadBoardGeometry } from './stlCache';
 
 /**
  * Renders pre-baked .hbin 3D hardware models in Three.js as a high-clarity Omnitrix hologram.
@@ -117,7 +117,9 @@ export default function PcbHologram({ model, className = '' }) {
   const canvasRef = useRef(null);
   const modelRef = useRef(model);
   const syncFnRef = useRef(null);
-  const [loadedSrc, setLoadedSrc] = useState(null);
+  const [loadedSrc, setLoadedSrc] = useState(() =>
+    getCachedBoardGeometry(model) ? model.src : null
+  );
 
   const isReady = Boolean(model?.src && loadedSrc === model.src);
 
@@ -192,21 +194,34 @@ export default function PcbHologram({ model, className = '' }) {
       depthWrite: false,
     });
 
+    // Minimal vertex-colored placeholder geometry lets renderer.compile() pre-warm
+    // the exact USE_COLOR MeshStandardMaterial & LineBasicMaterial shaders while .hbin loads.
+    const warmGeo = new THREE.BufferGeometry();
+    warmGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    warmGeo.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)
+    );
+    warmGeo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(9), 3, true));
+
+    const warmEdgeGeo = new THREE.BufferGeometry();
+    warmEdgeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+
     const holder = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    const mesh = new THREE.Mesh(warmGeo, material);
     mesh.visible = false;
     mesh.renderOrder = 1;
-    const edgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
+    const edgeLines = new THREE.LineSegments(warmEdgeGeo, edgeMaterial);
     edgeLines.visible = false;
     edgeLines.renderOrder = 2;
     holder.add(mesh);
     holder.add(edgeLines);
 
     const movingGroup = new THREE.Group();
-    const movingMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    const movingMesh = new THREE.Mesh(warmGeo, material);
     movingMesh.visible = false;
     movingMesh.renderOrder = 1;
-    const movingEdgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
+    const movingEdgeLines = new THREE.LineSegments(warmEdgeGeo, edgeMaterial);
     movingEdgeLines.visible = false;
     movingEdgeLines.renderOrder = 2;
     movingGroup.add(movingMesh);
@@ -216,10 +231,10 @@ export default function PcbHologram({ model, className = '' }) {
     // Pre-allocated clamp slots for v3 multi-part clamping holograms (hinged C-clamps + horizontal wheel clamps)
     const clampSlots = [0, 1, 2, 3].map(() => {
       const group = new THREE.Group();
-      const cMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      const cMesh = new THREE.Mesh(warmGeo, material);
       cMesh.visible = false;
       cMesh.renderOrder = 1;
-      const cEdges = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMaterial);
+      const cEdges = new THREE.LineSegments(warmEdgeGeo, edgeMaterial);
       cEdges.visible = false;
       cEdges.renderOrder = 2;
       group.add(cMesh);
@@ -362,6 +377,96 @@ export default function PcbHologram({ model, className = '' }) {
       }
     };
 
+    const applyLoadedGeometry = (cfg, nextSrc, loaded) => {
+      mesh.geometry = loaded.geometry;
+      edgeLines.geometry = loaded.edges;
+
+      if (loaded.moving) {
+        movingMesh.geometry = loaded.moving.geometry;
+        movingEdgeLines.geometry = loaded.moving.edges;
+        movingMesh.visible = true;
+        movingEdgeLines.visible = true;
+        activeStroke = loaded.moving.stroke;
+      } else {
+        movingMesh.visible = false;
+        movingEdgeLines.visible = false;
+        activeStroke = null;
+        movingGroup.position.set(0, 0, 0);
+      }
+
+      if (loaded.clamps?.length) {
+        activeClampCount = Math.min(loaded.clamps.length, clampSlots.length);
+        for (let i = 0; i < clampSlots.length; i++) {
+          const slot = clampSlots[i];
+          if (i < activeClampCount) {
+            const c = loaded.clamps[i];
+            slot.mode = c.mode || 0;
+            slot.mesh.geometry = c.geometry;
+            slot.edges.geometry = c.edges;
+            slot.mesh.visible = true;
+            slot.edges.visible = true;
+            slot.pivot.set(c.pivot[0], c.pivot[1], c.pivot[2]);
+            slot.group.position.copy(slot.pivot);
+            slot.axis.set(c.axis[0], c.axis[1], c.axis[2]).normalize();
+            slot.maxAngle = c.maxAngle;
+            slot.group.quaternion.identity();
+          } else {
+            slot.mesh.visible = false;
+            slot.edges.visible = false;
+          }
+        }
+      } else {
+        activeClampCount = 0;
+        for (const slot of clampSlots) {
+          slot.mesh.visible = false;
+          slot.edges.visible = false;
+        }
+      }
+
+      currentElapsed = modelElapsedBySrc.get(nextSrc) || 0;
+      lastFrameTime = performance.now();
+
+      if (reducedMotion) {
+        if (cfg?.motion === 'actuator') {
+          holder.rotation.set(0.22, -0.3, -0.04);
+          if (activeStroke) {
+            movingGroup.position.set(
+              activeStroke[0] * 0.55,
+              activeStroke[1] * 0.55,
+              activeStroke[2] * 0.55
+            );
+          }
+        } else if (cfg?.motion === 'linespider') {
+          holder.rotation.set(0.36, -0.52, 0);
+          for (let i = 0; i < activeClampCount; i++) {
+            const slot = clampSlots[i];
+            if (slot.mode === 1) {
+              slot.group.position.set(
+                slot.pivot.x + slot.axis.x * slot.maxAngle * 0.5,
+                slot.pivot.y + slot.axis.y * slot.maxAngle * 0.5,
+                slot.pivot.z + slot.axis.z * slot.maxAngle * 0.5
+              );
+            } else {
+              slot.group.quaternion.setFromAxisAngle(slot.axis, slot.maxAngle * 0.45);
+            }
+          }
+        } else if (cfg?.motion === 'rover') {
+          holder.rotation.set(0.28, -0.65, 0);
+        } else {
+          holder.rotation.set(-0.38, 0.32, 0);
+        }
+        holder.position.y = cfg?.offsetY || 0;
+        holder.position.x = 0;
+      } else {
+        applyMotion(currentElapsed);
+      }
+
+      mesh.visible = true;
+      edgeLines.visible = true;
+      renderer.render(scene, camera);
+      setLoadedSrc(nextSrc);
+    };
+
     const syncModel = () => {
       const cfg = modelRef.current;
       const nextSrc = cfg?.src || null;
@@ -386,102 +491,26 @@ export default function PcbHologram({ model, className = '' }) {
         return;
       }
 
+      const cached = getCachedBoardGeometry(cfg);
+      if (cached) {
+        applyLoadedGeometry(cfg, nextSrc, cached);
+        return;
+      }
+
       loadBoardGeometry(cfg)
         .then((loaded) => {
           if (token !== loadToken || !loaded) return;
-          mesh.geometry = loaded.geometry;
-          edgeLines.geometry = loaded.edges;
-
-          if (loaded.moving) {
-            movingMesh.geometry = loaded.moving.geometry;
-            movingEdgeLines.geometry = loaded.moving.edges;
-            movingMesh.visible = true;
-            movingEdgeLines.visible = true;
-            activeStroke = loaded.moving.stroke;
-          } else {
-            movingMesh.visible = false;
-            movingEdgeLines.visible = false;
-            activeStroke = null;
-            movingGroup.position.set(0, 0, 0);
-          }
-
-          if (loaded.clamps?.length) {
-            activeClampCount = Math.min(loaded.clamps.length, clampSlots.length);
-            for (let i = 0; i < clampSlots.length; i++) {
-              const slot = clampSlots[i];
-              if (i < activeClampCount) {
-                const c = loaded.clamps[i];
-                slot.mode = c.mode || 0;
-                slot.mesh.geometry = c.geometry;
-                slot.edges.geometry = c.edges;
-                slot.mesh.visible = true;
-                slot.edges.visible = true;
-                slot.pivot.set(c.pivot[0], c.pivot[1], c.pivot[2]);
-                slot.group.position.copy(slot.pivot);
-                slot.axis.set(c.axis[0], c.axis[1], c.axis[2]).normalize();
-                slot.maxAngle = c.maxAngle;
-                slot.group.quaternion.identity();
-              } else {
-                slot.mesh.visible = false;
-                slot.edges.visible = false;
-              }
-            }
-          } else {
-            activeClampCount = 0;
-            for (const slot of clampSlots) {
-              slot.mesh.visible = false;
-              slot.edges.visible = false;
-            }
-          }
-
-          currentElapsed = modelElapsedBySrc.get(nextSrc) || 0;
-          lastFrameTime = performance.now();
-
-          if (reducedMotion) {
-            if (cfg?.motion === 'actuator') {
-              holder.rotation.set(0.22, -0.3, -0.04);
-              if (activeStroke) {
-                movingGroup.position.set(
-                  activeStroke[0] * 0.55,
-                  activeStroke[1] * 0.55,
-                  activeStroke[2] * 0.55
-                );
-              }
-            } else if (cfg?.motion === 'linespider') {
-              holder.rotation.set(0.36, -0.52, 0);
-              for (let i = 0; i < activeClampCount; i++) {
-                const slot = clampSlots[i];
-                if (slot.mode === 1) {
-                  slot.group.position.set(
-                    slot.pivot.x + slot.axis.x * slot.maxAngle * 0.5,
-                    slot.pivot.y + slot.axis.y * slot.maxAngle * 0.5,
-                    slot.pivot.z + slot.axis.z * slot.maxAngle * 0.5
-                  );
-                } else {
-                  slot.group.quaternion.setFromAxisAngle(slot.axis, slot.maxAngle * 0.45);
-                }
-              }
-            } else if (cfg?.motion === 'rover') {
-              holder.rotation.set(0.28, -0.65, 0);
-            } else {
-              holder.rotation.set(-0.38, 0.32, 0);
-            }
-            holder.position.y = cfg?.offsetY || 0;
-            holder.position.x = 0;
-          } else {
-            applyMotion(currentElapsed);
-          }
-
-          mesh.visible = true;
-          edgeLines.visible = true;
-          renderer.render(scene, camera);
-          setLoadedSrc(nextSrc);
+          applyLoadedGeometry(cfg, nextSrc, loaded);
         })
         .catch(() => {});
     };
 
     syncFnRef.current = syncModel;
+    // Kick off model fetch first, then pre-compile shaders while bytes finish decoding
     syncModel();
+    if (!mesh.visible) {
+      renderer.compile(scene, camera);
+    }
 
     const renderLoop = (now) => {
       if (document.hidden || !inViewport) {
@@ -529,6 +558,8 @@ export default function PcbHologram({ model, className = '' }) {
       document.removeEventListener('visibilitychange', syncLoopState);
       io.disconnect();
       ro.disconnect();
+      warmGeo.dispose();
+      warmEdgeGeo.dispose();
       material.dispose();
       edgeMaterial.dispose();
       renderer.dispose();
@@ -539,7 +570,7 @@ export default function PcbHologram({ model, className = '' }) {
     <div ref={containerRef} className={`relative w-full h-full ${className}`}>
       <canvas
         ref={canvasRef}
-        className={`block w-full h-full pointer-events-none transition-opacity duration-400 ${
+        className={`block w-full h-full pointer-events-none transition-opacity duration-150 ${
           isReady ? 'opacity-100' : 'opacity-0'
         }`}
       />

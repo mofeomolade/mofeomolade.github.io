@@ -70,9 +70,9 @@ export const gallery = [
 export const projects = [
   {
     id: 'actuator-controller',
-    title: 'Powerline Robot Electronics',
-    heading: 'Powerline Robot Electronics',
-    desc: 'Multi-board electronics architecture for a teleoperated power-line robot: 4-channel actuator controller, power distribution, and communications breakout PCBs',
+    title: 'Spacer LineSpider Electronics',
+    heading: 'Spacer LineSpider Electronics',
+    desc: 'Multi-board electronics architecture for a teleoperated powerline robot: 4-channel actuator controller, power distribution, and communications breakout PCBAs',
     tech: ['Altium', 'Teensy 4.1', 'CAN', 'RS-485', 'C/C++'],
     model: {
       src: '/models/linespider.hbin',
@@ -104,7 +104,7 @@ export const projects = [
       },
     ],
     highlights: [
-      ['4-Channel Actuator Controller', 'Owned the complete design lifecycle of an 8-layer 4-channel actuator controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control around a Teensy 4.1 (600 MHz ARM Cortex-M7) with multi-channel PWM, real-time Hall-effect decoding, and 1 Mbit/s CAN telemetry.'],
+      ['4-Channel Actuator Controller', 'Owned the complete design lifecycle of an 8-layer 4-channel actuator controller PCB to drive 12V actuators at 3A continuous current each, implementing 8 IFX007T half-bridge ICs for direction control around a Teensy 4.1 with multi-channel PWM, Hall-effect decoding, and CAN telemetry.'],
       ['Power Distribution Board', 'Designed a power distribution PCBA integrating high-efficiency buck power modules with dedicated thermal copper pours and via stitching to deliver regulated voltage rails reliably across compute, communications, and actuation subsystems.'],
       ['Motor Control & Communication Breakouts', 'Designed central hub and motor control communications breakout boards consolidating flight controller, radio, camera, servo, and actuator harnesses, routing controlled-impedance differential CAN and RS-485 pairs with unbroken ground planes to isolate sensitive telemetry from inductive actuator lines.'],
       ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
@@ -124,7 +124,8 @@ export const projects = [
       //{ src: '/motor-driver-module-schematic.png', alt: 'Actuator Controller Module Schematic', type: 'photo', wide: true },
       //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Actuator Controller H-Bridge Schematic', type: 'photo', cover: true },
       //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Actuator Controller Testing Setup 1', type: 'photo', cover: true },
-      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
+      {src: '/linespider.jpg', caption: 'Spacer LineSpider', alt: 'Spacer LineSpider', type: 'photo', cover: true },
+      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup (PCB blurred for confidentiality)', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
     ],
   },
   {

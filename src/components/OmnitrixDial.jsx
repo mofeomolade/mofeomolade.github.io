@@ -1,14 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { OmnitrixIcon } from './icons';
+import PcbHologram from './PcbHologram';
+import { loadBoardGeometry, preloadBoardModels } from './stlCache';
 import { bootState } from '../bootState';
 import { useTransformNavigate } from '../hooks';
-import { loadPcbCadViewer, loadProjectDetail, preloadImage } from '../utils';
-import { prefetchCadProject } from './cad/cadLoader';
-
-// Lazy-load Three.js + PcbHologram so initial First Paint downloads zero WebGL bundle!
-const loadPcbHologram = () => import('./PcbHologram');
-const loadStlCache = () => import('./stlCache');
-const PcbHologram = lazy(loadPcbHologram);
+import { loadProjectDetail, preloadImage } from '../utils';
+import { loadCadAsset, prefetchCadProject } from './cad/cadLoader';
 
 /**
  * Classic Omnitrix-style Ben 10 alien silhouettes paired to each hardware project:
@@ -115,7 +112,7 @@ function makeWedgePath(rInner, rOuter, startDeg, endDeg) {
  * Full-screen interactive Omnitrix hologram selector.
  * Locked at a constant screen position with stable pointer hit areas and zero overflow on mobile.
  */
-export default function OmnitrixDial({ projects, onBootStateChange }) {
+export default function OmnitrixDial({ projects }) {
   const transformTo = useTransformNavigate();
   const count = projects.length;
   const [stepCount, setStepCount] = useState(() => {
@@ -128,73 +125,48 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
   const [bootPhase, setBootPhase] = useState(() => {
     if (typeof window === 'undefined') return 'ready';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'ready';
-    return bootState.done ? 'ready' : 'ignition';
+    return bootState.done ? 'ready' : 'entering';
   });
 
   const activeIndex = ((stepCount % count) + count) % count;
   const activeProject = projects[activeIndex];
   const stepDeg = 360 / count;
 
-  // Defer background model preloading until AFTER the startup animation completes
+  // Defer background preloading of remaining models until AFTER initial settle completes
   useEffect(() => {
     if (bootPhase !== 'ready') return;
-    let cancel = () => {};
-    let active = true;
-    loadStlCache()
-      .then(({ preloadBoardModels }) => {
-        if (active) cancel = preloadBoardModels(projects);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      cancel();
-    };
+    return preloadBoardModels(projects);
   }, [bootPhase, projects]);
 
-  // Startup choreography: wait two animation frames so initial ignition state paints cleanly,
-  // then run core lock -> tilt & unfold hologram wheel -> ready.
+  // Muted startup settle: kick off initial hologram decode immediately, then gently fade in.
   useEffect(() => {
+    const initialProject = projects[activeIndex] || projects[0];
+    if (initialProject?.model?.src) {
+      loadBoardGeometry(initialProject.model).catch(() => {});
+    }
+
     if (bootPhase === 'ready') {
       bootState.done = true;
-      onBootStateChange?.(true);
       return;
     }
 
-    onBootStateChange?.(false);
-
     let raf1 = 0;
     let raf2 = 0;
-    let tWarmFirst = 0;
-    let tExpand = 0;
     let tReady = 0;
 
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        setBootPhase('locked');
-        // Quietly warm the lazy 3D chunk + initial compact .hbin model mid-lock
-        tWarmFirst = setTimeout(() => {
-          loadPcbHologram().catch(() => {});
-          const initialProject = projects[activeIndex] || projects[0];
-          if (initialProject?.model?.src) {
-            loadStlCache()
-              .then(({ loadBoardGeometry }) => loadBoardGeometry(initialProject.model))
-              .catch(() => {});
-          }
-        }, 280);
-        tExpand = setTimeout(() => {
+        setBootPhase('settling');
+        tReady = setTimeout(() => {
           bootState.done = true;
-          setBootPhase('expanding');
-          onBootStateChange?.(true);
-        }, 780);
-        tReady = setTimeout(() => setBootPhase('ready'), 1560);
+          setBootPhase('ready');
+        }, 420);
       });
     });
 
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
-      clearTimeout(tWarmFirst);
-      clearTimeout(tExpand);
       clearTimeout(tReady);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -236,12 +208,10 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     if (bootPhase !== 'ready') {
       bootState.done = true;
       setBootPhase('ready');
-      onBootStateChange?.(true);
     }
-  }, [bootPhase, onBootStateChange]);
+  }, [bootPhase]);
 
-  // Defer ProjectDetail + 2D CAD prefetching until AFTER boot finishes so initial hologram
-  // load gets 100% of network & main-thread priority (respects Data Saver / slow connections).
+  // Prefetch ProjectDetail + 2D CAD payloads shortly after boot finishes (respects Data Saver / 2G)
   useEffect(() => {
     if (bootPhase !== 'ready') return;
     const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
@@ -253,23 +223,20 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     const warm = () => {
       if (cancelled) return;
       loadProjectDetail().catch(() => {});
-      let hasCad = false;
       for (const p of projects) {
         if (p.cad) {
-          hasCad = true;
           prefetchCadProject(p.id, { includeSch: true });
         }
       }
-      if (hasCad) loadPcbCadViewer().catch(() => {});
     };
     const t = setTimeout(() => {
       if (cancelled) return;
       if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        idleId = window.requestIdleCallback(warm, { timeout: 2000 });
+        idleId = window.requestIdleCallback(warm, { timeout: 600 });
       } else {
         warm();
       }
-    }, 350);
+    }, 80);
     return () => {
       cancelled = true;
       clearTimeout(t);
@@ -279,28 +246,41 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     };
   }, [bootPhase, projects]);
 
-  const prefetchActive = useCallback(() => {
-    loadProjectDetail();
-    if (activeProject?.cad) {
-      loadPcbCadViewer().catch(() => {});
-      prefetchCadProject(activeProject.id, { includeSch: true });
-    } else if (activeProject?.gallery?.[0]?.src) {
-      preloadImage(activeProject.gallery[0].src);
+  const prefetchProject = useCallback((project) => {
+    if (!project) return;
+    loadProjectDetail().catch(() => {});
+    if (project.cad) {
+      prefetchCadProject(project.id, { includeSch: true });
+    } else if (project.gallery?.[0]?.src) {
+      preloadImage(project.gallery[0].src);
     }
-  }, [activeProject]);
+  }, []);
+
+  const prefetchActive = useCallback(() => {
+    prefetchProject(activeProject);
+  }, [activeProject, prefetchProject]);
+
+  // Immediately warm CAD payload & ProjectDetail chunk whenever a CAD project becomes active
+  useEffect(() => {
+    if (activeProject?.cad) {
+      prefetchProject(activeProject);
+    }
+  }, [activeProject, prefetchProject]);
 
   const openProject = useCallback(
     (project) => {
       bootState.lastProjectId = project.id;
       finishBootImmediately();
-      loadProjectDetail();
+      const detailPromise = loadProjectDetail().catch(() => {});
+      let waitFor = detailPromise;
       if (project?.cad) {
-        loadPcbCadViewer().catch(() => {});
+        const pcbPromise = loadCadAsset(project.id, 'pcb').catch(() => {});
         prefetchCadProject(project.id, { includeSch: true });
+        waitFor = Promise.all([detailPromise, pcbPromise]);
       } else if (project?.gallery?.[0]?.src) {
         preloadImage(project.gallery[0].src);
       }
-      transformTo(`/projects/${project.id}`, 'enter');
+      transformTo(`/projects/${project.id}`, { waitFor });
     },
     [finishBootImmediately, transformTo]
   );
@@ -334,16 +314,11 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
     setStepCount((s) => s + delta);
   };
 
-  const isCoreOnly = bootPhase === 'ignition' || bootPhase === 'locked';
-  const isExpanded = bootPhase === 'expanding' || bootPhase === 'ready';
-  const isReady = bootPhase === 'ready';
+  const isVisible = bootPhase !== 'entering';
   const wheelRotation = stepCount * stepDeg;
 
   return (
-    <div
-      className="relative flex flex-col items-center justify-center w-full max-w-full select-none"
-      onClick={() => isCoreOnly && finishBootImmediately()}
-    >
+    <div className="relative flex flex-col items-center justify-center w-full max-w-full select-none">
       {/* Fixed-height Omnitrix Stage */}
       <div className="relative w-full max-w-[44rem] h-[300px] sm:h-[355px] md:h-[385px] flex items-center justify-center">
         {/* Inner Omnitrix Stage */}
@@ -351,8 +326,8 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
           {/* Smooth radial ambient emerald glow — naturally fades to 0% alpha with zero clipping edge */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-1000 ${
-              isCoreOnly ? 'w-72 h-72 opacity-90' : 'w-[34rem] h-[34rem] sm:w-[42rem] sm:h-[42rem] opacity-85'
+            className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full w-[34rem] h-[34rem] sm:w-[42rem] sm:h-[42rem] transition-opacity duration-500 ease-out ${
+              isVisible ? 'opacity-85' : 'opacity-0'
             }`}
             style={{
               background:
@@ -360,19 +335,11 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
             }}
           />
 
-          {/* Boot shockwave ring */}
-          {bootPhase === 'locked' && (
-            <span
-              aria-hidden="true"
-              className="boot-ring pointer-events-none absolute w-24 h-24 rounded-full border border-[#52ff6a]/70"
-            />
-          )}
-
           {/* Pure GPU-composited volumetric holographic light beam (zero heavy SVG feGaussianBlur filters) */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute bottom-[88px] sm:bottom-[104px] md:bottom-[114px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 transition-all duration-700 ease-out origin-bottom ${
-              isExpanded ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-0'
+            className={`pointer-events-none absolute bottom-[88px] sm:bottom-[104px] md:bottom-[114px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 transition-opacity duration-500 ease-out ${
+              isVisible ? 'opacity-100' : 'opacity-0'
             }`}
             style={{
               WebkitMaskImage:
@@ -411,11 +378,11 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
             onFocus={prefetchActive}
             onMouseDown={(e) => e.preventDefault()}
             aria-label={`Open ${activeProject.title}`}
-            className={`group absolute top-0 sm:top-1 left-1/2 -translate-x-1/2 z-30 w-56 h-32 sm:w-72 sm:h-40 md:w-80 md:h-44 flex items-center justify-center bg-transparent border-none p-0 cursor-pointer outline-none focus:outline-none transition-opacity duration-500 ${
-              isExpanded ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            className={`group absolute top-0 sm:top-1 left-1/2 -translate-x-1/2 z-30 w-56 h-32 sm:w-72 sm:h-40 md:w-80 md:h-44 flex items-center justify-center bg-transparent border-none p-0 cursor-pointer outline-none focus:outline-none transition-opacity duration-500 ease-out ${
+              isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}
           >
-            {/* Persistent single-context 3D PCB hologram canvas (mounts once wheel begins unfolding so WebGL init never stalls core lock) */}
+            {/* Persistent single-context 3D PCB hologram canvas (mounts immediately for zero-lag first frame) */}
             <div
               className={`pointer-events-none absolute inset-0 transition-all duration-300 ease-out ${
                 activeProject.model
@@ -423,11 +390,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                   : 'opacity-0 scale-90'
               }`}
             >
-              {isExpanded && (
-                <Suspense fallback={null}>
-                  <PcbHologram model={activeProject.model} />
-                </Suspense>
-              )}
+              <PcbHologram model={activeProject.model} />
             </div>
 
             {/* Clean SVG hologram icon for projects without a 3D STL (e.g., Self-Balancing Robot) */}
@@ -453,17 +416,15 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
             )}
           </button>
 
-          {/* 3D Perspective Omnitrix Core + Unfolding Hologram Wheel (flat transform-style prevents SVG cursor flicker) */}
+          {/* 3D Perspective Omnitrix Core + Hologram Wheel (flat transform-style prevents SVG cursor flicker) */}
           <div
             className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none"
             style={{ perspective: '900px' }}
           >
             <div
-              className="relative w-[245px] h-[245px] sm:w-[355px] sm:h-[355px] md:w-[400px] md:h-[400px] flex items-center justify-center transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="relative w-[245px] h-[245px] sm:w-[355px] sm:h-[355px] md:w-[400px] md:h-[400px] flex items-center justify-center"
               style={{
-                transform: isExpanded
-                  ? 'translateY(64px) rotateX(62deg)'
-                  : 'translateY(0px) rotateX(0deg)',
+                transform: 'translateY(64px) rotateX(62deg)',
               }}
             >
               {/* Segmented Green Hologram Wheel */}
@@ -471,12 +432,12 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                 viewBox="-160 -160 320 320"
                 onPointerEnter={() => setPaused(true)}
                 onPointerLeave={() => setPaused(false)}
-                className="w-full h-full pointer-events-none transition-all duration-[500ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="w-full h-full pointer-events-none transition-all duration-500 ease-out"
                 style={{
-                  transform: isExpanded
+                  transform: isVisible
                     ? `scale(1) rotate(${wheelRotation}deg)`
-                    : `scale(0.18) rotate(${wheelRotation - 75}deg)`,
-                  opacity: isExpanded ? 1 : 0,
+                    : `scale(0.96) rotate(${wheelRotation}deg)`,
+                  opacity: isVisible ? 1 : 0,
                 }}
                 role="group"
                 aria-label="Omnitrix project hologram selector"
@@ -506,6 +467,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
                       <path
                         d={pathD}
                         onMouseDown={(e) => e.preventDefault()}
+                        onPointerEnter={() => prefetchProject(project)}
                         onClick={() => selectOrOpen(idx)}
                         style={{ WebkitTapHighlightColor: 'transparent' }}
                         fill={isActive ? 'rgba(82, 255, 106, 0.36)' : 'rgba(74, 222, 128, 0.11)'}
@@ -530,17 +492,12 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
               {/* Central Omnitrix Core Dial */}
               <div
                 data-omnitrix-core="true"
-                className="pointer-events-none absolute flex items-center justify-center rounded-full bg-[#05090d] border border-[#52ff6a]/50 shadow-[0_0_38px_rgba(82,255,106,0.34)] transition-all duration-[750ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="pointer-events-none absolute flex items-center justify-center rounded-full bg-[#05090d] border border-[#52ff6a]/50 shadow-[0_0_38px_rgba(82,255,106,0.34)] transition-all duration-500 ease-out"
                 style={{
                   width: '104px',
                   height: '104px',
-                  transform:
-                    bootPhase === 'ignition'
-                      ? 'scale(0.6) rotate(-90deg)'
-                      : bootPhase === 'locked'
-                      ? 'scale(1.12) rotate(0deg)'
-                      : 'scale(1) rotate(0deg)',
-                  opacity: bootPhase === 'ignition' ? 0 : 1,
+                  transform: isVisible ? 'scale(1)' : 'scale(0.96)',
+                  opacity: isVisible ? 1 : 0,
                 }}
               >
                 <OmnitrixIcon
@@ -557,7 +514,7 @@ export default function OmnitrixDial({ projects, onBootStateChange }) {
       {/* Strictly fixed-height project title + clean, readable hologram prompt */}
       <div
         className={`mt-1 sm:mt-2 w-full max-w-[30rem] h-[4.75rem] flex flex-col items-center justify-center text-center px-4 transition-all duration-500 ease-out ${
-          isReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
+          isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1.5 pointer-events-none'
         }`}
       >
         <h1 className="font-display text-xl sm:text-2xl font-medium tracking-tight text-white leading-snug">
