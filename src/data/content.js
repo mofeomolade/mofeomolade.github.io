@@ -11,12 +11,12 @@ export const experience = [
   },
   {
     role: 'Electronics Engineering Intern',
-    org: 'Fulcrum Air',
+    org: 'FulcrumAir',
     dates: 'May 2026 – Aug 2026',
     location: 'Calgary, AB',
   },
   {
-    role: 'Electrical Team Member',
+    role: 'Electrical Hardware Designer',
     org: 'UBC Rover',
     dates: 'Sep 2025 – Aug 2026',
   },
@@ -110,7 +110,7 @@ export const projects = [
       ['Power Safety', 'Integrated a bulk electrolytic capacitor alongside a voltage divider fed into an MCU falling-edge interrupt, securing a 5 ms hold-up time to commit actuator calibration data to EEPROM before brownout.'],
       ['Hardware Validation', 'Performed extensive hardware debugging to resolve buck converter faults on the actuator controller board, validating frequency responses using an oscilloscope to optimize passive component sizing and prevent underdamping. Also used oscilloscope to verify MAX33040E CAN bus transceiver signal integrity.'],
       ['Embedded Firmware', 'Developed test firmware to validate hardware performance, implementing automated homing sequences, directional state tracking, and interrupt-driven Hall sensor decoding for precise actuator positioning.'],
-      ['PCB Layout', 'Applied DFM principles across all PCBAs, sizing thermal reliefs and component clearances for manual SMT assembly and utilizing large trace widths and polygon pours for continuous 3A current draw.'],
+      ['PCB Layout', 'Applied DFM principles across all PCBAs, sizing thermal reliefs and component clearances for manual SMT assembly and utilizing large trace widths and polygon pours for continuous 3A draw.'],
     ],
     links: [
       //['Planning Document', 'https://drive.google.com/file/d/1jCLkcDWhCb2FywIH_KdRXVgo_ij3EGPf/view?usp=sharing'],
@@ -125,7 +125,7 @@ export const projects = [
       //{ src: '/motor-driver-h-bridge-schematic.png', alt: 'Actuator Controller H-Bridge Schematic', type: 'photo', cover: true },
       //{ src: '/motor_controller_testing1.jpg', caption: 'Hardware test setup 1', alt: 'Actuator Controller Testing Setup 1', type: 'photo', cover: true },
       {src: '/linespider.jpg', caption: 'Spacer LineSpider', alt: 'Spacer LineSpider', type: 'photo', cover: true },
-      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup (PCB blurred for confidentiality)', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
+      { src: '/actuator_controller_testing2.jpg', caption: 'Hardware test setup (PCB blocked for confidentiality)', alt: 'Actuator Controller Testing Setup', type: 'photo', cover: true },
     ],
   },
   {
