@@ -1,4 +1,4 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { bootState } from '../bootState';
 import { ArrowLeftIcon, ArrowUpRightIcon } from '../components/icons';
@@ -26,6 +26,7 @@ export default function ProjectDetail() {
   const { id } = useParams();
   const transformTo = useTransformNavigate();
   const project = getProject(id);
+  const progressBarRef = useRef(null);
 
   useDocumentTitle(project ? project.title : 'Not found');
 
@@ -34,6 +35,31 @@ export default function ProjectDetail() {
       bootState.lastProjectId = project.id;
       bootState.done = true;
     }
+  }, [project?.id]);
+
+  // GPU-composited reading progress bar pinned quietly beneath the sticky header
+  useEffect(() => {
+    const bar = progressBarRef.current;
+    if (!bar) return;
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      bar.style.transform = `scaleX(${ratio})`;
+      bar.style.opacity = window.scrollY > 12 ? '1' : '0';
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, [project?.id]);
 
   if (!project) return <NotFound />;
@@ -53,14 +79,26 @@ export default function ProjectDetail() {
 
   return (
     <article className="fade-up max-w-5xl w-full mx-auto pb-8">
+      {/* Subtle emerald reading-progress hairline along the bottom edge of the sticky header */}
+      <div
+        aria-hidden="true"
+        className="fixed top-16 left-0 right-0 z-40 h-[1.5px] pointer-events-none"
+      >
+        <div
+          ref={progressBarRef}
+          className="h-full w-full origin-left bg-gradient-to-r from-[#4ade80]/50 via-[#52ff6a] to-[#86efac] opacity-0 transition-opacity duration-200 will-change-transform"
+          style={{ transform: 'scaleX(0)' }}
+        />
+      </div>
+
       {/* Top editorial header */}
       <header className="mb-8 md:mb-10">
         <button
           type="button"
           onClick={() => transformTo('/', 'return')}
-          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] transition-colors mb-6 bg-transparent border-none p-0 cursor-pointer"
+          className="group inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] active:scale-[0.97] transition-all duration-200 mb-6 bg-transparent border-none p-0 cursor-pointer"
         >
-          <ArrowLeftIcon size={13} /> Return home
+          <ArrowLeftIcon size={13} className="transition-transform duration-200 group-hover:-translate-x-0.5" /> Return home
         </button>
 
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
@@ -127,20 +165,20 @@ export default function ProjectDetail() {
         </div>
       )}
 
-      {/* Editorial engineering breakdown — calm hierarchy, zero popping accordions */}
+      {/* Editorial engineering breakdown — calm hierarchy with subtle hover focus */}
       <div className="space-y-16">
-        <section>
+        <section className="reveal" style={{ '--i': 1 }}>
           <SectionHeading>Technical Highlights</SectionHeading>
           <ul className="divide-y divide-white/[0.06]">
             {project.highlights.map(([label, text]) => (
               <li
                 key={label}
-                className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+                className="group py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10 transition-colors duration-200"
               >
-                <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
+                <h3 className="text-white group-hover:text-[#b7ffd0] transition-colors duration-200 font-medium text-sm md:text-[15px] leading-snug">
                   {label}
                 </h3>
-                <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
+                <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 group-hover:text-neutral-300 transition-colors duration-200 m-0">
                   {text}
                 </p>
               </li>
@@ -149,7 +187,7 @@ export default function ProjectDetail() {
         </section>
 
         {hasDecisions && (
-          <section>
+          <section className="reveal" style={{ '--i': 2 }}>
             <SectionHeading>Design Choices</SectionHeading>
             <ul className="divide-y divide-white/[0.06]">
               {project.decisions.map((item) => {
@@ -161,14 +199,14 @@ export default function ProjectDetail() {
                 return (
                   <li
                     key={item.title}
-                    className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+                    className="group py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10 transition-colors duration-200"
                   >
-                    <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
+                    <h3 className="text-white group-hover:text-[#b7ffd0] transition-colors duration-200 font-medium text-sm md:text-[15px] leading-snug">
                       {item.title}
                     </h3>
 
                     {body && (
-                      <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0">
+                      <p className="text-sm md:text-[15px] leading-[1.7] text-neutral-400 group-hover:text-neutral-300 transition-colors duration-200 m-0">
                         {body}
                       </p>
                     )}
@@ -180,7 +218,7 @@ export default function ProjectDetail() {
         )}
 
         {improvements.length > 0 && (
-          <section>
+          <section className="reveal" style={{ '--i': 3 }}>
             <SectionHeading>Future Improvements</SectionHeading>
             <ul className="divide-y divide-white/[0.06]">
               {improvements.map((it) => {
@@ -188,15 +226,15 @@ export default function ProjectDetail() {
                 return (
                   <li
                     key={label || text}
-                    className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10"
+                    className="group py-6 first:pt-0 last:pb-0 grid grid-cols-1 md:grid-cols-[17.5rem_1fr] gap-2 md:gap-10 transition-colors duration-200"
                   >
                     {label && (
-                      <h3 className="text-white font-medium text-sm md:text-[15px] leading-snug">
+                      <h3 className="text-white group-hover:text-[#b7ffd0] transition-colors duration-200 font-medium text-sm md:text-[15px] leading-snug">
                         {label}
                       </h3>
                     )}
                     <p
-                      className={`text-sm md:text-[15px] leading-[1.7] text-neutral-400 m-0 ${
+                      className={`text-sm md:text-[15px] leading-[1.7] text-neutral-400 group-hover:text-neutral-300 transition-colors duration-200 m-0 ${
                         label ? '' : 'md:col-span-2'
                       }`}
                     >
@@ -214,9 +252,9 @@ export default function ProjectDetail() {
         <button
           type="button"
           onClick={() => transformTo('/', 'return')}
-          className="inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+          className="group inline-flex items-center gap-2 text-xs font-mono tracking-wider text-neutral-500 hover:text-[#4ade80] active:scale-[0.97] transition-all duration-200 bg-transparent border-none p-0 cursor-pointer"
         >
-          <ArrowLeftIcon size={13} /> Return home
+          <ArrowLeftIcon size={13} className="transition-transform duration-200 group-hover:-translate-x-0.5" /> Return home
         </button>
       </footer>
     </article>

@@ -52,7 +52,7 @@ const openExternal = (url) => {
 };
 
 const socialBtn =
-  'text-neutral-500 hover:text-[#4ade80] transition-all hover:-translate-y-0.5 duration-300 bg-transparent border-none p-0 cursor-pointer';
+  'text-neutral-500 hover:text-[#4ade80] transition-all hover:-translate-y-0.5 active:scale-90 duration-200 bg-transparent border-none p-0 cursor-pointer';
 const wrap = 'w-full max-w-[82rem] mx-auto px-5 sm:px-8 md:px-12';
 
 function AppShell() {
@@ -106,16 +106,20 @@ function AppShell() {
               onPointerEnter={() => loadAboutOverlay().catch(() => {})}
               onFocus={() => loadAboutOverlay().catch(() => {})}
               aria-haspopup="dialog"
-              className="text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+              className="text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] active:scale-[0.97] transition-all duration-200 bg-transparent border-none p-0 cursor-pointer"
             >
               About Me
             </button>
             <button
               type="button"
               onClick={() => openExternal(asset('resume.pdf'))}
-              className="inline-flex items-center gap-1 text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] transition-colors bg-transparent border-none p-0 cursor-pointer"
+              className="group inline-flex items-center gap-1 text-xs sm:text-[13px] tracking-wide text-neutral-300 hover:text-[#4ade80] active:scale-[0.97] transition-all duration-200 bg-transparent border-none p-0 cursor-pointer"
             >
-              Resume <ArrowUpRightIcon size={13} className="opacity-70" />
+              Resume{' '}
+              <ArrowUpRightIcon
+                size={13}
+                className="opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
             </button>
           </nav>
         </div>

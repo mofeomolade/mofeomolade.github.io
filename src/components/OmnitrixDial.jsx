@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { OmnitrixIcon } from './icons';
+import { ArrowUpRightIcon, OmnitrixIcon } from './icons';
 import PcbHologram from './PcbHologram';
 import { loadBoardGeometry, preloadBoardModels } from './stlCache';
 import { bootState } from '../bootState';
@@ -126,6 +126,17 @@ export default function OmnitrixDial({ projects }) {
     return savedIndex >= 0 ? savedIndex : 0;
   });
   const [paused, setPaused] = useState(false);
+  const [holoHover, setHoloHover] = useState(false);
+  const [titleHover, setTitleHover] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [pulseKey, setPulseKey] = useState(0);
+
+  const manualAtRef = useRef(0);
+  const wheelLockRef = useRef(0);
+  const touchStartRef = useRef(null);
+  const suppressWedgeHoverRef = useRef(false);
+  const clickPosRef = useRef({ x: 0, y: 0 });
+  const lastStepAtRef = useRef(0);
 
   const [bootPhase, setBootPhase] = useState(() => {
     if (typeof window === 'undefined') return 'ready';
@@ -177,7 +188,34 @@ export default function OmnitrixDial({ projects }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const finishBootImmediately = useCallback(() => {
+    if (bootPhase !== 'ready') {
+      bootState.done = true;
+      setBootPhase('ready');
+    }
+  }, [bootPhase]);
+
+  const stepBy = useCallback(
+    (delta, isManual = false, pointerPos = null) => {
+      if (!delta) return;
+      finishBootImmediately();
+      if (isManual) {
+        manualAtRef.current = performance.now();
+      }
+      lastStepAtRef.current = performance.now();
+      suppressWedgeHoverRef.current = true;
+      if (pointerPos) {
+        clickPosRef.current = pointerPos;
+      }
+      setHoveredIdx(null);
+      setStepCount((s) => s + delta);
+      setPulseKey((k) => k + 1);
+    },
+    [finishBootImmediately]
+  );
+
   // Periodic automatic rotation — preserves elapsed dwell time across hover pauses
+  // and respects recent manual selections so the dial never fights the user.
   const stepShownAtRef = useRef(0);
   const lastStepRef = useRef(stepCount);
 
@@ -189,32 +227,32 @@ export default function OmnitrixDial({ projects }) {
     if (bootPhase !== 'ready' || paused || count <= 1) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const dwellMs =
-      activeProject?.model?.motion === 'actuator' || activeProject?.model?.motion === 'linespider'
-        ? 4000
+    const baseDwell =
+      activeProject?.model?.motion === 'actuator' ||
+      activeProject?.model?.motion === 'linespider' ||
+      activeProject?.model?.motion === 'rover'
+        ? 4400
         : activeProject?.model?.motion === 'dual-sided'
         ? 4200
-        : activeProject?.model?.motion === 'turntable' || activeProject?.model?.motion === 'rover'
-        ? 3800
+        : activeProject?.model?.motion === 'turntable'
+        ? 3900
         : activeProject?.model
-        ? 3500
-        : 2800;
+        ? 3600
+        : 3000;
+
+    const recentlyManual = performance.now() - manualAtRef.current < 6200;
+    const dwellMs = recentlyManual ? Math.max(baseDwell, 6200) : baseDwell;
 
     const elapsed = performance.now() - stepShownAtRef.current;
-    const remaining = Math.max(850, dwellMs - elapsed);
+    const remaining = Math.max(900, dwellMs - elapsed);
 
     const id = setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) return;
       setStepCount((s) => s + 1);
+      setPulseKey((k) => k + 1);
     }, remaining);
     return () => clearTimeout(id);
   }, [bootPhase, paused, count, stepCount, activeProject]);
-
-  const finishBootImmediately = useCallback(() => {
-    if (bootPhase !== 'ready') {
-      bootState.done = true;
-      setBootPhase('ready');
-    }
-  }, [bootPhase]);
 
   // Prefetch ProjectDetail + 2D CAD payloads shortly after boot finishes (respects Data Saver / 2G)
   useEffect(() => {
@@ -297,20 +335,18 @@ export default function OmnitrixDial({ projects }) {
     const onKeyDown = (e) => {
       if (document.querySelector('[role="dialog"]')) return;
       if (e.key === 'ArrowRight') {
-        finishBootImmediately();
-        setStepCount((s) => s + 1);
+        stepBy(1, true);
       } else if (e.key === 'ArrowLeft') {
-        finishBootImmediately();
-        setStepCount((s) => s - 1);
+        stepBy(-1, true);
       } else if (e.key === 'Enter' && document.activeElement === document.body) {
         openProject(activeProject);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeProject, finishBootImmediately, openProject]);
+  }, [activeProject, openProject, stepBy]);
 
-  const selectOrOpen = (targetIdx) => {
+  const selectOrOpen = (targetIdx, e) => {
     finishBootImmediately();
     if (targetIdx === activeIndex) {
       openProject(projects[targetIdx]);
@@ -319,46 +355,95 @@ export default function OmnitrixDial({ projects }) {
     let delta = targetIdx - activeIndex;
     if (delta > count / 2) delta -= count;
     if (delta < -count / 2) delta += count;
-    setStepCount((s) => s + delta);
+    const pointerPos =
+      e && typeof e.clientX === 'number' ? { x: e.clientX, y: e.clientY } : null;
+    stepBy(delta, true, pointerPos);
+  };
+
+  const handleStagePointerLeave = () => {
+    suppressWedgeHoverRef.current = false;
+    setHoloHover(false);
+    setTitleHover(false);
+    setHoveredIdx(null);
+    setPaused(false);
+  };
+
+  const handleWheel = (e) => {
+    if (count <= 1) return;
+    const now = performance.now();
+    if (now - wheelLockRef.current < 360) return;
+    const dominant = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(dominant) < 14) return;
+    wheelLockRef.current = now;
+    stepBy(dominant > 0 ? 1 : -1, true);
+  };
+
+  const handleTouchStart = (e) => {
+    const touch = e.touches?.[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    const touch = e.changedTouches?.[0];
+    touchStartRef.current = null;
+    if (!start || !touch || count <= 1) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      stepBy(dx < 0 ? 1 : -1, true);
+    }
   };
 
   const isVisible = bootPhase !== 'entering';
   const wheelRotation = stepCount * stepDeg;
+  const showPrompt = holoHover || titleHover || hoveredIdx === activeIndex;
 
   return (
-    <div className="relative flex flex-col items-center justify-center w-full max-w-full select-none">
-      {/* Fixed-height Omnitrix Stage */}
-      <div className="relative w-full max-w-[44rem] h-[300px] sm:h-[355px] md:h-[385px] flex items-center justify-center">
+    <div
+      onPointerLeave={handleStagePointerLeave}
+      onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="relative flex flex-col items-center justify-center w-full max-w-full select-none"
+    >
+      {/* Fixed-height Omnitrix Stage — balanced hologram elevation with clear tap space for back dial wedges */}
+      <div className="relative w-full max-w-[44rem] h-[305px] sm:h-[360px] md:h-[392px] flex items-center justify-center">
         {/* Inner Omnitrix Stage */}
         <div className="relative w-[280px] sm:w-[410px] md:w-[460px] h-full flex items-center justify-center">
-          {/* Smooth radial ambient emerald glow — naturally fades to 0% alpha with zero clipping edge */}
+          {/* Smooth radial ambient emerald glow — intensifies subtly on hologram hover */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full w-[34rem] h-[34rem] sm:w-[42rem] sm:h-[42rem] transition-opacity duration-500 ease-out ${
-              isVisible ? 'opacity-85' : 'opacity-0'
+            className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full w-[34rem] h-[34rem] sm:w-[42rem] sm:h-[42rem] transition-[opacity,transform] duration-500 ease-out ${
+              isVisible
+                ? holoHover
+                  ? 'opacity-100 scale-[1.04]'
+                  : 'opacity-85 scale-100'
+                : 'opacity-0 scale-95'
             }`}
             style={{
               background:
-                'radial-gradient(circle, rgba(74, 222, 128, 0.13) 0%, rgba(74, 222, 128, 0.045) 36%, rgba(74, 222, 128, 0) 68%)',
+                'radial-gradient(circle, rgba(74, 222, 128, 0.145) 0%, rgba(74, 222, 128, 0.05) 36%, rgba(74, 222, 128, 0) 68%)',
             }}
           />
 
-          {/* Pure GPU-composited volumetric holographic light beam (zero heavy SVG feGaussianBlur filters) */}
+          {/* Pure GPU-composited volumetric holographic light beam */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute bottom-[88px] sm:bottom-[104px] md:bottom-[114px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 transition-opacity duration-500 ease-out ${
-              isVisible ? 'opacity-100' : 'opacity-0'
+            className={`pointer-events-none absolute bottom-[82px] sm:bottom-[102px] md:bottom-[110px] left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-[26rem] h-56 sm:h-64 md:h-72 transition-opacity duration-500 ease-out ${
+              isVisible ? (holoHover ? 'opacity-100' : 'opacity-90') : 'opacity-0'
             }`}
             style={{
               WebkitMaskImage:
-                'radial-gradient(ellipse 68% 82% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 48%, rgba(0,0,0,0.18) 78%, transparent 100%)',
+                'radial-gradient(ellipse 68% 84% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 50%, rgba(0,0,0,0.18) 80%, transparent 100%)',
               maskImage:
-                'radial-gradient(ellipse 68% 82% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 48%, rgba(0,0,0,0.18) 78%, transparent 100%)',
+                'radial-gradient(ellipse 68% 84% at 50% 96%, #000 0%, rgba(0,0,0,0.75) 50%, rgba(0,0,0,0.18) 80%, transparent 100%)',
             }}
           >
             {/* Wide atmospheric conic scatter */}
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 holo-beam-breathe"
               style={{
                 background:
                   'conic-gradient(from 180deg at 50% 100%, transparent 132deg, rgba(74,222,128,0.12) 154deg, rgba(82,255,106,0.28) 180deg, rgba(74,222,128,0.12) 206deg, transparent 228deg)',
@@ -366,42 +451,67 @@ export default function OmnitrixDial({ projects }) {
             />
             {/* Concentrated bright projector core at the Omnitrix lens */}
             <div
-              className="absolute inset-0"
+              className={`absolute inset-0 transition-opacity duration-200 ease-out ${
+                holoHover ? 'opacity-100' : 'opacity-85'
+              }`}
               style={{
                 background:
-                  'conic-gradient(from 180deg at 50% 100%, transparent 154deg, rgba(134,255,150,0.18) 168deg, rgba(182,255,190,0.34) 180deg, rgba(134,255,150,0.18) 192deg, transparent 206deg)',
+                  'conic-gradient(from 180deg at 50% 100%, transparent 154deg, rgba(134,255,150,0.2) 168deg, rgba(182,255,190,0.38) 180deg, rgba(134,255,150,0.2) 192deg, transparent 206deg)',
               }}
             />
+            {/* Subtle beam settle shimmer on project switch */}
+            {pulseKey > 0 && (
+              <div
+                key={pulseKey}
+                className="omni-beam-pulse absolute inset-0"
+                style={{
+                  background:
+                    'conic-gradient(from 180deg at 50% 100%, transparent 154deg, rgba(134,255,150,0.18) 169deg, rgba(200,255,210,0.34) 180deg, rgba(134,255,150,0.18) 191deg, transparent 206deg)',
+                }}
+              />
+            )}
           </div>
 
-          {/* Stationary hit-box button for floating hologram (real 3D PCB STL or icon fallback) */}
+          {/* Stationary hit-box button for floating hologram — positioned cleanly above the back dial wedges */}
           <button
             type="button"
             onClick={() => openProject(activeProject)}
             onPointerEnter={() => {
               setPaused(true);
+              setHoloHover(true);
               prefetchActive();
             }}
-            onPointerLeave={() => setPaused(false)}
-            onFocus={prefetchActive}
+            onPointerLeave={() => {
+              setPaused(false);
+              setHoloHover(false);
+            }}
+            onFocus={() => {
+              setPaused(true);
+              setHoloHover(true);
+              prefetchActive();
+            }}
+            onBlur={() => {
+              setPaused(false);
+              setHoloHover(false);
+            }}
             onMouseDown={(e) => e.preventDefault()}
             aria-label={`Open ${activeProject.title}`}
-            className={`group absolute top-0 sm:top-1 left-1/2 -translate-x-1/2 z-30 w-56 h-32 sm:w-72 sm:h-40 md:w-80 md:h-44 flex items-center justify-center bg-transparent border-none p-0 cursor-pointer outline-none focus:outline-none transition-opacity duration-500 ease-out ${
+            className={`group absolute top-3 sm:top-3 md:top-4 left-1/2 -translate-x-1/2 z-30 w-52 h-[124px] sm:w-68 sm:h-[148px] md:w-76 md:h-40 flex items-center justify-center bg-transparent border-none p-0 cursor-pointer outline-none focus:outline-none transition-opacity duration-500 ease-out active:scale-[0.97] ${
               isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}
           >
-            {/* Persistent single-context 3D PCB hologram canvas (mounts immediately for zero-lag first frame) */}
-            <div
-              className={`pointer-events-none absolute inset-0 transition-all duration-300 ease-out ${
-                activeProject.model
-                  ? 'opacity-100 scale-100 group-hover:scale-[1.18] group-hover:-translate-y-1 group-hover:drop-shadow-[0_0_24px_rgba(82,255,106,0.45)]'
-                  : 'opacity-0 scale-90'
-              }`}
-            >
-              <PcbHologram model={activeProject.model} />
+            {/* Centered oversized transparent WebGL frame — all hover scale/lift/glow runs smoothly via Three.js spring */}
+            <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[205px] sm:w-[440px] sm:h-[245px] md:w-[510px] md:h-[275px]">
+              <div
+                className={`w-full h-full transition-opacity duration-300 ease-out ${
+                  activeProject.model ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                <PcbHologram model={activeProject.model} hovered={holoHover} />
+              </div>
             </div>
 
-            {/* Clean SVG hologram icon for projects without a 3D STL (e.g., Self-Balancing Robot) */}
+            {/* Clean SVG hologram icon fallback */}
             {!activeProject.model && (
               <div
                 key={activeProject.id}
@@ -424,24 +534,29 @@ export default function OmnitrixDial({ projects }) {
             )}
           </button>
 
-          {/* 3D Perspective Omnitrix Core + Hologram Wheel (flat transform-style prevents SVG cursor flicker) */}
+          {/* 3D Perspective Omnitrix Core + Hologram Wheel */}
           <div
-            className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none"
+            className="relative z-10 w-full h-full flex items-center justify-center pointer-events-none translate-y-[66px] sm:translate-y-[72px] md:translate-y-[78px]"
             style={{ perspective: '900px' }}
           >
             <div
               className="relative w-[245px] h-[245px] sm:w-[355px] sm:h-[355px] md:w-[400px] md:h-[400px] flex items-center justify-center"
               style={{
-                transform: 'translateY(64px) rotateX(62deg)',
+                transform: 'rotateX(62deg)',
               }}
             >
               {/* Segmented Green Hologram Wheel */}
               <svg
                 viewBox="-160 -160 320 320"
                 onPointerEnter={() => setPaused(true)}
-                onPointerLeave={() => setPaused(false)}
-                className="w-full h-full pointer-events-none transition-all duration-500 ease-out"
+                onPointerLeave={() => {
+                  suppressWedgeHoverRef.current = false;
+                  setPaused(false);
+                  setHoveredIdx(null);
+                }}
+                className="w-full h-full pointer-events-none transition-[transform,opacity] duration-500"
                 style={{
+                  transitionTimingFunction: 'cubic-bezier(0.22, 1.08, 0.36, 1)',
                   transform: isVisible
                     ? `scale(1) rotate(${wheelRotation}deg)`
                     : `scale(0.96) rotate(${wheelRotation}deg)`,
@@ -450,15 +565,17 @@ export default function OmnitrixDial({ projects }) {
                 role="group"
                 aria-label="Omnitrix project hologram selector"
               >
+                {/* Slowly drifting outer precision reticle ring */}
                 <circle
                   cx="0"
                   cy="0"
                   r="148"
                   fill="none"
                   stroke="#4ade80"
-                  strokeOpacity="0.2"
+                  strokeOpacity="0.22"
                   strokeWidth="1"
                   strokeDasharray="3 7"
+                  className="omni-reticle-spin"
                 />
 
                 {projects.map((project, idx) => {
@@ -467,6 +584,7 @@ export default function OmnitrixDial({ projects }) {
                   const startDeg = centerDeg - stepDeg / 2 + gap;
                   const endDeg = centerDeg + stepDeg / 2 - gap;
                   const isActive = idx === activeIndex;
+                  const isHovered = idx === hoveredIdx;
                   const pathD = makeWedgePath(74, 138, startDeg, endDeg);
                   const iconPos = polarToCartesian(106, centerDeg);
 
@@ -475,18 +593,54 @@ export default function OmnitrixDial({ projects }) {
                       <path
                         d={pathD}
                         onMouseDown={(e) => e.preventDefault()}
-                        onPointerEnter={() => prefetchProject(project)}
-                        onClick={() => selectOrOpen(idx)}
+                        onPointerEnter={() => {
+                          prefetchProject(project);
+                          if (suppressWedgeHoverRef.current) return;
+                          setHoveredIdx(idx);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!suppressWedgeHoverRef.current) return;
+                          if (performance.now() - lastStepAtRef.current < 160) return;
+                          const dx = e.clientX - clickPosRef.current.x;
+                          const dy = e.clientY - clickPosRef.current.y;
+                          if (dx * dx + dy * dy < 36) return;
+                          suppressWedgeHoverRef.current = false;
+                          setHoveredIdx(idx);
+                        }}
+                        onPointerLeave={() =>
+                          setHoveredIdx((prev) => (prev === idx ? null : prev))
+                        }
+                        onClick={(e) => selectOrOpen(idx, e)}
                         style={{ WebkitTapHighlightColor: 'transparent' }}
-                        fill={isActive ? 'rgba(82, 255, 106, 0.36)' : 'rgba(74, 222, 128, 0.11)'}
-                        stroke={isActive ? 'rgba(154, 255, 168, 0.95)' : 'rgba(74, 222, 128, 0.34)'}
-                        strokeWidth={isActive ? '1.9' : '1'}
-                        className="pointer-events-auto cursor-pointer outline-none focus:outline-none transition-colors duration-300 hover:fill-[rgba(82,255,106,0.28)] hover:stroke-[rgba(134,255,150,0.8)]"
+                        fill={
+                          isActive
+                            ? holoHover || isHovered
+                              ? 'rgba(82, 255, 106, 0.44)'
+                              : 'rgba(82, 255, 106, 0.36)'
+                            : isHovered
+                            ? 'rgba(82, 255, 106, 0.25)'
+                            : 'rgba(74, 222, 128, 0.10)'
+                        }
+                        stroke={
+                          isActive
+                            ? 'rgba(168, 255, 182, 0.96)'
+                            : isHovered
+                            ? 'rgba(134, 255, 150, 0.82)'
+                            : 'rgba(74, 222, 128, 0.32)'
+                        }
+                        strokeWidth={isActive ? '2.0' : isHovered ? '1.4' : '1'}
+                        className="pointer-events-auto cursor-pointer outline-none focus:outline-none transition-[fill,stroke,stroke-width] duration-200"
                         aria-label={isActive ? `Open ${project.title}` : `Select ${project.title}`}
                       />
                       <g
                         transform={`translate(${iconPos.x.toFixed(2)}, ${iconPos.y.toFixed(2)}) rotate(${centerDeg - 90})`}
-                        className={`pointer-events-none ${isActive ? 'text-[#e2ffe7]' : 'text-[#52ff6a]/80'}`}
+                        className={`pointer-events-none transition-colors duration-200 ${
+                          isActive
+                            ? 'text-[#ecfff0]'
+                            : isHovered
+                            ? 'text-[#a7ffba]'
+                            : 'text-[#52ff6a]/75'
+                        }`}
                       >
                         <g transform="translate(-20, -20)">
                           <ProjectHoloIcon id={project.id} size={40} />
@@ -497,21 +651,36 @@ export default function OmnitrixDial({ projects }) {
                 })}
               </svg>
 
-              {/* Central Omnitrix Core Dial */}
+              {/* Central Omnitrix Core Dial — stays permanently mounted for zero SVG flicker */}
               <div
                 data-omnitrix-core="true"
-                className="pointer-events-none absolute flex items-center justify-center rounded-full bg-[#05090d] border border-[#52ff6a]/50 shadow-[0_0_38px_rgba(82,255,106,0.34)] transition-all duration-500 ease-out"
+                className={`pointer-events-none absolute flex items-center justify-center rounded-full bg-[#05090d] border transition-[transform,opacity,border-color,box-shadow] duration-200 ease-out ${
+                  holoHover
+                    ? 'border-[#7dff92]/80 shadow-[0_0_48px_rgba(82,255,106,0.56)]'
+                    : 'border-[#52ff6a]/55 shadow-[0_0_38px_rgba(82,255,106,0.36)]'
+                }`}
                 style={{
                   width: '104px',
                   height: '104px',
-                  transform: isVisible ? 'scale(1)' : 'scale(0.96)',
+                  transform: isVisible ? (holoHover ? 'scale(1.04)' : 'scale(1)') : 'scale(0.96)',
                   opacity: isVisible ? 1 : 0,
                 }}
               >
+                {pulseKey > 0 && (
+                  <span
+                    key={`core-pulse-${pulseKey}`}
+                    aria-hidden="true"
+                    className="omni-core-pulse pointer-events-none absolute inset-0 rounded-full"
+                  />
+                )}
                 <OmnitrixIcon
                   size={88}
                   active
-                  className="text-[#52ff6a] drop-shadow-[0_0_12px_rgba(82,255,106,0.7)]"
+                  className={`text-[#52ff6a] transition-[filter] duration-200 ease-out ${
+                    holoHover
+                      ? 'drop-shadow-[0_0_16px_rgba(82,255,106,0.92)]'
+                      : 'drop-shadow-[0_0_12px_rgba(82,255,106,0.7)]'
+                  }`}
                 />
               </div>
             </div>
@@ -519,18 +688,58 @@ export default function OmnitrixDial({ projects }) {
         </div>
       </div>
 
-      {/* Strictly fixed-height project title + clean, readable hologram prompt */}
+      {/* Fixed-height clickable project title + hover-only contextual prompt */}
       <div
-        className={`mt-1 sm:mt-2 w-full max-w-[30rem] h-[4.75rem] flex flex-col items-center justify-center text-center px-4 transition-all duration-500 ease-out ${
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => {
+          setPaused(false);
+          setTitleHover(false);
+        }}
+        className={`mt-4 sm:mt-6 w-full max-w-[30rem] h-[4.5rem] flex flex-col items-center justify-center text-center px-4 transition-[opacity,transform] duration-500 ease-out ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1.5 pointer-events-none'
         }`}
       >
-        <h1 className="font-display text-xl sm:text-2xl font-medium tracking-tight text-white leading-snug">
-          {activeProject.title}
-        </h1>
+        <button
+          type="button"
+          onClick={() => openProject(activeProject)}
+          onPointerEnter={() => {
+            setTitleHover(true);
+            prefetchActive();
+          }}
+          onPointerLeave={() => setTitleHover(false)}
+          onFocus={() => {
+            setPaused(true);
+            setTitleHover(true);
+            prefetchActive();
+          }}
+          onBlur={() => {
+            setPaused(false);
+            setTitleHover(false);
+          }}
+          aria-label={`Open ${activeProject.title}`}
+          className="group/title inline-flex items-center justify-center gap-1.5 bg-transparent border-none p-0 cursor-pointer active:scale-[0.98] transition-transform duration-200"
+        >
+          <h1
+            key={activeProject.id}
+            className="title-enter font-display text-xl sm:text-2xl font-medium tracking-tight text-white group-hover/title:text-[#d8ffe2] transition-colors duration-200 leading-snug"
+          >
+            {activeProject.title}
+          </h1>
+          <ArrowUpRightIcon
+            size={16}
+            className="text-neutral-500 group-hover/title:text-[#52ff6a] group-hover/title:translate-x-0.5 group-hover/title:-translate-y-0.5 transition-all duration-200 shrink-0"
+          />
+        </button>
 
-        <p className="mt-2.5 font-mono text-[11px] sm:text-xs tracking-[0.18em] uppercase text-[#52ff6a]/85">
-          Tap hologram to open
+        <p
+          aria-hidden={!showPrompt}
+          className={`mt-2 font-mono text-[10.5px] sm:text-[11px] tracking-[0.18em] uppercase truncate max-w-full text-[#7dff92]/90 transition-[opacity,transform] duration-200 ${
+            showPrompt
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 translate-y-0.5 pointer-events-none'
+          }`}
+        >
+          Click to open project
         </p>
       </div>
     </div>

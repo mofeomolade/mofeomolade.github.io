@@ -103,12 +103,25 @@ export function TransitionProvider({ children }) {
         createPortal(
           <div
             aria-hidden="true"
-            className={`fixed inset-0 z-[110] pointer-events-none bg-[#040608] transition-opacity ease-out ${
+            className={`fixed inset-0 z-[110] pointer-events-none bg-[#040608] transition-opacity ease-out overflow-hidden ${
               stage === 'closing'
                 ? 'opacity-100 duration-150'
                 : 'opacity-0 duration-200'
             }`}
-          />,
+          >
+            {/* Subtle Omnitrix emerald core veil pulse during route transform */}
+            <div
+              className={`absolute inset-0 transition-transform ease-out ${
+                stage === 'closing'
+                  ? 'scale-100 duration-150'
+                  : 'scale-125 duration-200'
+              }`}
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 48%, rgba(82, 255, 106, 0.14) 0%, rgba(74, 222, 128, 0.04) 26%, transparent 56%)',
+              }}
+            />
+          </div>,
           document.body
         )}
     </TransitionContext.Provider>

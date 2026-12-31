@@ -187,12 +187,98 @@ svg path:focus-visible {
   }
 }
 
+@keyframes omni-beam-pulse {
+  0% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes omni-core-pulse {
+  0% {
+    box-shadow: 0 0 38px rgba(82, 255, 106, 0.36);
+  }
+  35% {
+    box-shadow: 0 0 48px rgba(82, 255, 106, 0.56), inset 0 0 12px rgba(134, 255, 150, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 38px rgba(82, 255, 106, 0.36);
+  }
+}
+
+@keyframes omni-reticle-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes holo-beam-breathe {
+  0%, 100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes title-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .holo-float {
   animation: holo-float 3.4s ease-in-out infinite;
 }
 
 .holo-enter {
   animation: holo-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both, holo-float 3.8s ease-in-out 0.5s infinite;
+}
+
+.omni-beam-pulse {
+  animation: omni-beam-pulse 0.34s ease-out forwards;
+}
+
+.omni-core-pulse {
+  animation: omni-core-pulse 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.omni-reticle-spin {
+  transform-origin: 0px 0px;
+  animation: omni-reticle-spin 64s linear infinite;
+}
+
+.holo-beam-breathe {
+  animation: holo-beam-breathe 4.2s ease-in-out infinite;
+}
+
+.title-enter {
+  animation: title-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-enter {
+  animation: modal-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .holo-scanlines {

@@ -58,11 +58,11 @@ const MODELS = [
   },
   {
     id: 'mini-rover',
-    procedural: buildMiniRoverHologram,
-    scale: 0.78,
+    proceduralClamped: buildMiniRoverHologram,
+    scale: 0.82,
     weldCell: 0.004,
     normalBuckets: 2,
-    minEdgeLen: 0.014,
+    minEdgeLen: 0.013,
   },
   {
     id: 'pid-robot',

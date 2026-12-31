@@ -61,16 +61,16 @@ export default function ProjectGallery({ items }) {
           onFocus={prefetchNext}
           aria-haspopup="dialog"
           aria-label={`View ${extra} more ${extra === 1 ? 'photo' : 'photos'}`}
-          className="group absolute bottom-3 right-3 z-10 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-xl border border-white/25 hover:border-[#4ade80] transition-colors cursor-pointer p-0 bg-[#080c11] shadow-lg shadow-black/60"
+          className="group absolute bottom-3 right-3 z-10 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-xl border border-white/25 hover:border-[#4ade80] hover:shadow-[0_0_20px_rgba(74,222,128,0.25)] active:scale-95 transition-all duration-200 cursor-pointer p-0 bg-[#080c11] shadow-lg shadow-black/60"
         >
           <SmoothImage
             src={assetUrl(items[1].src)}
             alt=""
             loading="eager"
             fetchPriority="low"
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
-          <span className="absolute inset-0 flex items-center justify-center bg-black/60 font-mono text-xl font-bold text-[#86efac] group-hover:text-[#4ade80] transition-colors">
+          <span className="absolute inset-0 flex items-center justify-center bg-black/60 group-hover:bg-black/45 font-mono text-xl font-bold text-[#86efac] group-hover:text-[#4ade80] transition-colors">
             +{extra}
           </span>
         </button>

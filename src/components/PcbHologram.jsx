@@ -108,20 +108,36 @@ function clampClosure(elapsed) {
   return 0;
 }
 
+/**
+ * Smooth autonomous forward drive profile for the Mini Rover's 6 grouser wheels:
+ * always rolls forward with gentle speed modulation like traversing uneven terrain.
+ */
+function roverWheelPhase(elapsed) {
+  return elapsed + 0.14 * Math.sin(elapsed * 1.45);
+}
+
 // Persists each model's animation clock across Omnitrix cycles and page navigations
 // so cycling back to a project resumes seamlessly from its exact last pose.
 const modelElapsedBySrc = new Map();
 
-export default function PcbHologram({ model, className = '' }) {
+export default function PcbHologram({ model, hovered = false, className = '' }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const modelRef = useRef(model);
+  const hoveredRef = useRef(hovered);
   const syncFnRef = useRef(null);
   const [loadedSrc, setLoadedSrc] = useState(() =>
     getCachedBoardGeometry(model) ? model.src : null
   );
 
-  const isReady = Boolean(model?.src && loadedSrc === model.src);
+  // Check decode cache synchronously so cached model switches never flash to opacity-0
+  const isReady = Boolean(
+    model?.src && (loadedSrc === model.src || getCachedBoardGeometry(model))
+  );
+
+  useEffect(() => {
+    hoveredRef.current = hovered;
+  }, [hovered]);
 
   useEffect(() => {
     modelRef.current = model;
@@ -154,8 +170,8 @@ export default function PcbHologram({ model, className = '' }) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 1.3, 0.1, 30);
-    camera.position.set(0, 0.12, 4.9);
+    const camera = new THREE.PerspectiveCamera(32, 1.85, 0.1, 30);
+    camera.position.set(0, 0.12, 6.45);
     camera.lookAt(0, 0, 0);
 
     // High-contrast directional raking light so every component edge & shadow is crisp
@@ -228,8 +244,9 @@ export default function PcbHologram({ model, className = '' }) {
     movingGroup.add(movingEdgeLines);
     holder.add(movingGroup);
 
-    // Pre-allocated clamp slots for v3 multi-part clamping holograms (hinged C-clamps + horizontal wheel clamps)
-    const clampSlots = [0, 1, 2, 3].map(() => {
+    // Pre-allocated animated sub-part slots for v3 multi-part holograms
+    // (LineSpider hinged C-clamps + sliding wheels; Mini Rover 6 spinning wheels + 360° LiDAR rotor)
+    const clampSlots = Array.from({ length: 8 }, () => {
       const group = new THREE.Group();
       const cMesh = new THREE.Mesh(warmGeo, material);
       cMesh.visible = false;
@@ -290,11 +307,54 @@ export default function PcbHologram({ model, className = '' }) {
     let loadToken = 0;
     let currentElapsed = 0;
     let lastFrameTime = performance.now();
+    let hasPaintedModel = false;
+    let enterProgress = 1;
+    let hoverVal = 0;
+    let hoverVel = 0;
 
-    const applyMotion = (elapsed) => {
+    const applyMotion = (elapsed, dt = 0) => {
       const cfg = modelRef.current;
       const mode = cfg?.motion || 'top-showcase';
       const baseY = cfg?.offsetY || 0;
+
+      // Snappy slightly-underdamped spring (zeta=0.78, ~145ms rise + ~2% organic settle cushion)
+      const targetHover = hoveredRef.current ? 1 : 0;
+      if (dt > 0) {
+        const omega = 15.5;
+        const zeta = 0.78;
+        const omegaD = omega * Math.sqrt(1 - zeta * zeta);
+        const exp = Math.exp(-zeta * omega * dt);
+        const cos = Math.cos(omegaD * dt);
+        const sin = Math.sin(omegaD * dt);
+        const c1 = hoverVal - targetHover;
+        const c2 = (hoverVel + zeta * omega * c1) / omegaD;
+        hoverVal = targetHover + exp * (c1 * cos + c2 * sin);
+        hoverVel =
+          exp *
+          ((c2 * omegaD - c1 * zeta * omega) * cos -
+            (c1 * omegaD + c2 * zeta * omega) * sin);
+        if (Math.abs(hoverVal - targetHover) < 0.0005 && Math.abs(hoverVel) < 0.0005) {
+          hoverVal = targetHover;
+          hoverVel = 0;
+        }
+        if (enterProgress < 1) {
+          enterProgress = Math.min(1, enterProgress + dt * 4.2);
+        }
+      }
+
+      const easeOut = 1 - (1 - enterProgress) ** 3;
+      const enterScale = 0.96 + 0.04 * easeOut;
+      const enterLift = -0.025 * (1 - easeOut);
+      const enterFlash = (1 - easeOut) * 0.09;
+
+      const hoverScale = 1 + hoverVal * 0.125;
+      const hoverLift = hoverVal * 0.075;
+
+      holder.scale.setScalar(enterScale * hoverScale);
+      material.emissiveIntensity = 0.22 + hoverVal * 0.2 + enterFlash;
+      edgeMaterial.opacity = 0.26 + hoverVal * 0.18 + enterFlash * 0.2;
+      key.intensity = 2.55 + hoverVal * 0.5;
+      rim.intensity = 1.4 + hoverVal * 0.65;
 
       if (mode === 'actuator') {
         const ext = actuatorExtension(elapsed);
@@ -311,7 +371,7 @@ export default function PcbHologram({ model, className = '' }) {
         const rotX = 0.22 + Math.sin(elapsed * 1.15 + 0.5) * 0.12 + ext * 0.035;
         const rotZ = Math.sin(elapsed * 0.82) * 0.06;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 1.5) * 0.065;
+        holder.position.y = baseY + Math.sin(elapsed * 1.5) * 0.065 + enterLift + hoverLift;
         holder.position.x = Math.sin(elapsed * 0.9) * 0.04;
       } else if (mode === 'linespider') {
         movingGroup.position.set(0, 0, 0);
@@ -335,17 +395,32 @@ export default function PcbHologram({ model, className = '' }) {
         const rotX = 0.36 + Math.sin(elapsed * 0.95 + 0.4) * 0.09;
         const rotZ = Math.sin(elapsed * 0.68) * 0.035;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 1.4) * 0.045;
+        holder.position.y = baseY + Math.sin(elapsed * 1.4) * 0.045 + enterLift + hoverLift;
         holder.position.x = Math.sin(elapsed * 0.85) * 0.03;
       } else if (mode === 'rover') {
         movingGroup.position.set(0, 0, 0);
-        const phase = elapsed * 0.78;
-        const rotY = -0.65 + phase - 0.16 * Math.sin(2 * phase);
-        const rotX = 0.24 + Math.sin(elapsed * 1.05) * 0.05;
-        const rotZ = Math.sin(elapsed * 0.75) * 0.03;
+        const wheelPhase = roverWheelPhase(elapsed);
+        for (let i = 0; i < activeClampCount; i++) {
+          const slot = clampSlots[i];
+          if (slot.mode === 2) {
+            slot.group.position.copy(slot.pivot);
+            const isLidar = Math.abs(slot.axis.y) > 0.5;
+            const angle = (isLidar ? elapsed : wheelPhase) * slot.maxAngle;
+            slot.group.quaternion.setFromAxisAngle(slot.axis, angle);
+          }
+        }
+        // Front-3/4 hero sweep: starts facing front-right toward user (LiDAR forward, rotY = -0.95),
+        // smoothly sweeps across the front to front-left (-2.19) and back — never turns its back away!
+        const rotY = -1.57 + Math.cos(elapsed * 0.56) * 0.62;
+        // Subtle autonomous terrain-traversal suspension pitch, roll & heave synced to wheel drive
+        const terrainPitch = Math.sin(elapsed * 2.35) * 0.026;
+        const terrainRoll = Math.sin(elapsed * 1.7 + 0.6) * 0.022;
+        const terrainHeave = Math.sin(elapsed * 3.1) * 0.015 + Math.sin(elapsed * 5.4) * 0.006;
+        const rotX = 0.27 + Math.sin(elapsed * 1.05) * 0.035 + terrainPitch;
+        const rotZ = Math.sin(elapsed * 0.78) * 0.022 + terrainRoll;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.045;
-        holder.position.x = Math.sin(elapsed * 0.85) * 0.03;
+        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.035 + terrainHeave + enterLift + hoverLift;
+        holder.position.x = Math.sin(elapsed * 0.85) * 0.025;
       } else if (mode === 'turntable') {
         movingGroup.position.set(0, 0, 0);
         const phase = elapsed * 0.85;
@@ -355,7 +430,7 @@ export default function PcbHologram({ model, className = '' }) {
         const rotX = 0.16 + balancePitch;
         const rotZ = Math.sin(elapsed * 1.45) * 0.06;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 2.15) * 0.065;
+        holder.position.y = baseY + Math.sin(elapsed * 2.15) * 0.065 + enterLift + hoverLift;
         holder.position.x = Math.sin(elapsed * 1.2) * 0.055;
       } else if (mode === 'dual-sided') {
         movingGroup.position.set(0, 0, 0);
@@ -364,7 +439,7 @@ export default function PcbHologram({ model, className = '' }) {
         const rotX = -0.24 + Math.sin(elapsed * 0.95) * 0.14;
         const rotZ = Math.sin(elapsed * 0.65) * 0.05;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.06;
+        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.06 + enterLift + hoverLift;
         holder.position.x = 0;
       } else {
         movingGroup.position.set(0, 0, 0);
@@ -372,7 +447,7 @@ export default function PcbHologram({ model, className = '' }) {
         const rotX = -0.35 + Math.sin(elapsed * 1.25 + 0.6) * 0.15;
         const rotZ = Math.sin(elapsed * 0.72) * 0.055;
         holder.rotation.set(rotX, rotY, rotZ);
-        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.06;
+        holder.position.y = baseY + Math.sin(elapsed * 1.45) * 0.06 + enterLift + hoverLift;
         holder.position.x = 0;
       }
     };
@@ -413,6 +488,8 @@ export default function PcbHologram({ model, className = '' }) {
           } else {
             slot.mesh.visible = false;
             slot.edges.visible = false;
+            slot.group.position.set(0, 0, 0);
+            slot.group.quaternion.identity();
           }
         }
       } else {
@@ -420,13 +497,18 @@ export default function PcbHologram({ model, className = '' }) {
         for (const slot of clampSlots) {
           slot.mesh.visible = false;
           slot.edges.visible = false;
+          slot.group.position.set(0, 0, 0);
+          slot.group.quaternion.identity();
         }
       }
 
       currentElapsed = modelElapsedBySrc.get(nextSrc) || 0;
       lastFrameTime = performance.now();
+      enterProgress = !reducedMotion && hasPaintedModel ? 0 : 1;
+      hasPaintedModel = true;
 
       if (reducedMotion) {
+        holder.scale.setScalar(1);
         if (cfg?.motion === 'actuator') {
           holder.rotation.set(0.22, -0.3, -0.04);
           if (activeStroke) {
@@ -451,14 +533,19 @@ export default function PcbHologram({ model, className = '' }) {
             }
           }
         } else if (cfg?.motion === 'rover') {
-          holder.rotation.set(0.28, -0.65, 0);
+          holder.rotation.set(0.27, -0.95, 0);
+          for (let i = 0; i < activeClampCount; i++) {
+            const slot = clampSlots[i];
+            slot.group.position.copy(slot.pivot);
+            slot.group.quaternion.identity();
+          }
         } else {
           holder.rotation.set(-0.38, 0.32, 0);
         }
         holder.position.y = cfg?.offsetY || 0;
         holder.position.x = 0;
       } else {
-        applyMotion(currentElapsed);
+        applyMotion(currentElapsed, 0);
       }
 
       mesh.visible = true;
@@ -524,7 +611,7 @@ export default function PcbHologram({ model, className = '' }) {
         if (activeSrc) {
           modelElapsedBySrc.set(activeSrc, currentElapsed);
         }
-        applyMotion(currentElapsed);
+        applyMotion(currentElapsed, dt);
         renderer.render(scene, camera);
       } else {
         lastFrameTime = now;

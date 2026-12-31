@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon } from './icons';
 import { SmoothImage } from './ui';
@@ -6,6 +6,7 @@ import { assetUrl, preloadImage } from '../utils';
 
 export function Lightbox({ items, index, onIndex, onClose }) {
   const item = items[index];
+  const touchStartRef = useRef(null);
   const step = useCallback(
     (d) => onIndex((index + d + items.length) % items.length),
     [index, items.length, onIndex]
@@ -33,7 +34,24 @@ export function Lightbox({ items, index, onIndex, onClose }) {
   }, [index, items]);
 
   const navBtn =
-    'absolute top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-[#06090d]/80 border border-white/15 text-neutral-200 hover:border-[#4ade80]/60 hover:text-[#4ade80] transition-colors cursor-pointer';
+    'absolute top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-[#06090d]/85 border border-white/15 text-neutral-200 hover:border-[#4ade80]/60 hover:text-[#4ade80] active:scale-90 transition-all duration-200 cursor-pointer';
+
+  const onTouchStart = (e) => {
+    const t = e.touches?.[0];
+    if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const onTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    const t = e.changedTouches?.[0];
+    touchStartRef.current = null;
+    if (!start || !t || items.length <= 1) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      step(dx < 0 ? 1 : -1);
+    }
+  };
 
   return createPortal(
     <div
@@ -41,6 +59,8 @@ export function Lightbox({ items, index, onIndex, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Photo gallery"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       <div
         className="absolute inset-0 bg-[#020406]/94 backdrop-blur-md cursor-pointer"
@@ -49,7 +69,7 @@ export function Lightbox({ items, index, onIndex, onClose }) {
       <button
         onClick={onClose}
         aria-label="Close gallery"
-        className="absolute top-4 right-4 z-20 p-2 text-neutral-400 hover:text-[#4ade80] cursor-pointer bg-transparent border-none transition-colors"
+        className="absolute top-4 right-4 z-20 p-2 rounded-full text-neutral-400 hover:text-[#4ade80] hover:bg-white/[0.06] active:scale-90 cursor-pointer bg-transparent border-none transition-all duration-200"
       >
         <CloseIcon size={24} />
       </button>
@@ -71,7 +91,7 @@ export function Lightbox({ items, index, onIndex, onClose }) {
           </button>
         </>
       )}
-      <figure className="relative z-10 m-0 w-fit max-w-[min(64rem,100%)]">
+      <figure className="modal-enter relative z-10 m-0 w-fit max-w-[min(64rem,100%)]">
         <div className="relative">
           <SmoothImage
             key={item.src}

@@ -95,6 +95,14 @@ class MeshBuilder {
     g.dispose();
   }
 
+  /** Cylinder aligned along X axis, spanning xStart -> xStart + len. */
+  addCylinderX(rBack, rFront, len, segs, xStart, y, z, opts = {}) {
+    const g = new THREE.CylinderGeometry(rFront, rBack, Math.abs(len), segs);
+    g.rotateZ(-Math.PI / 2);
+    this.add(g, { ...opts, x: xStart + len / 2, y, z });
+    g.dispose();
+  }
+
   /** Cylinder aligned along Z axis, centered at (x, y, zMid). */
   addCylinderZ(rNeg, rPos, len, segs, x, y, zMid, opts = {}) {
     const g = new THREE.CylinderGeometry(rPos, rNeg, Math.abs(len), segs);
@@ -272,66 +280,102 @@ function addTwinLink(b, x0, y0, x1, y1, zIn, zOut, {
   }
 }
 
-/** Builds a detailed grouser-treaded rover wheel + inward-facing cylindrical gearmotor. */
-function addWheelAndMotor(b, wx, wy, side, plateZIn, plateZOut) {
-  const wz = side * WHEEL_CENTER_Z;
-  const innerZ = side * plateZIn;
-  const outerZ = side * plateZOut;
+/**
+ * Builds a single grouser-treaded rover wheel in LOCAL coordinates centered at (0, 0, 0)
+ * so the runtime hologram renderer can spin all 6 wheels independently around their Z axles.
+ * Includes high-contrast alternating grouser treads, recessed dishes, 6-spoke wheel spider,
+ * hexagonal hub boss, and lug bolts so rotation reads crisply in emerald hologram shading.
+ */
+function buildSingleWheel(side, phaseOffset = 0) {
+  const b = new MeshBuilder();
 
   // 1. Main cylindrical tire carcass
-  b.addCylinderZ(WHEEL_R, WHEEL_R, WHEEL_W, 24, wx, wy, wz, { color: SUSPENSION_RGB });
+  b.addCylinderZ(WHEEL_R, WHEEL_R, WHEEL_W, 24, 0, 0, 0, { color: SUSPENSION_RGB });
 
   // 2. Recessed outer & inner wheel hub dishes (dark contrast rings)
-  const dishR = WHEEL_R - 12;
-  const outerFaceZ = wz + side * (WHEEL_W / 2);
-  const innerFaceZ = wz - side * (WHEEL_W / 2);
-  b.addCylinderZ(dishR, dishR, 3.2, 20, wx, wy, outerFaceZ - side * 0.8, { color: FRAME_DARK_RGB });
-  b.addCylinderZ(dishR, dishR, 3.2, 20, wx, wy, innerFaceZ + side * 0.8, { color: FRAME_DARK_RGB });
+  const dishR = WHEEL_R - 11.5;
+  const outerFaceZ = side * (WHEEL_W / 2);
+  const innerFaceZ = -side * (WHEEL_W / 2);
+  b.addCylinderZ(dishR, dishR, 3.4, 20, 0, 0, outerFaceZ - side * 0.8, { color: FRAME_DARK_RGB });
+  b.addCylinderZ(dishR, dishR, 3.4, 20, 0, 0, innerFaceZ + side * 0.8, { color: FRAME_DARK_RGB });
 
-  // Central pentagonal/hex hub boss + 6 lug bolts on the outer wheel face
-  b.addCylinderZ(17, 15, 5.5, 6, wx, wy, outerFaceZ + side * 1.2, { color: DETAIL_BRIGHT_RGB });
-  b.addCylinderZ(6.5, 6.5, 6.8, 12, wx, wy, outerFaceZ + side * 2.0, { color: ACCENT_SPEC_RGB });
+  // Outer rim bead ring + 5 sculptural wheel spokes so wheel spin is unmistakably crisp
+  for (let k = 0; k < 5; k++) {
+    const a = phaseOffset + (k / 5) * Math.PI * 2;
+    b.addBox(dishR * 0.88, 6.2, 4.4, {
+      x: Math.cos(a) * (dishR * 0.48),
+      y: Math.sin(a) * (dishR * 0.48),
+      z: outerFaceZ + side * 0.3,
+      rz: a,
+      color: DETAIL_BRIGHT_RGB,
+    });
+    // Inner face spoke bars too (visible from underside & opposite 3/4 angles)
+    b.addBox(dishR * 0.82, 5.4, 3.6, {
+      x: Math.cos(a) * (dishR * 0.48),
+      y: Math.sin(a) * (dishR * 0.48),
+      z: innerFaceZ - side * 0.2,
+      rz: a,
+      color: SUSPENSION_RGB,
+    });
+  }
+
+  // Central hexagonal hub boss + 6 lug bolts on the outer wheel face
+  b.addCylinderZ(17, 15, 5.6, 6, 0, 0, outerFaceZ + side * 1.4, { color: DETAIL_BRIGHT_RGB });
+  b.addCylinderZ(6.8, 6.8, 7.0, 12, 0, 0, outerFaceZ + side * 2.2, { color: ACCENT_SPEC_RGB });
   for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
+    const a = phaseOffset + (k / 6) * Math.PI * 2;
     b.addCylinderZ(
       2.6,
       2.6,
-      4.0,
+      4.2,
       6,
-      wx + Math.cos(a) * 11.5,
-      wy + Math.sin(a) * 11.5,
-      outerFaceZ + side * 2.4,
+      Math.cos(a) * 11.5,
+      Math.sin(a) * 11.5,
+      outerFaceZ + side * 2.6,
       { color: ACCENT_SPEC_RGB }
     );
   }
 
-  // 3. 18 raised radial grouser tread bars around the wheel circumference
-  const grouserCount = 18;
+  // 3. 16 raised radial grouser tread bars around the circumference (crisp spacing for clear spin)
+  const grouserCount = 16;
   for (let i = 0; i < grouserCount; i++) {
-    const theta = (i / grouserCount) * Math.PI * 2;
-    const gx = wx + Math.cos(theta) * (WHEEL_R + 2.2);
-    const gy = wy + Math.sin(theta) * (WHEEL_R + 2.2);
-    // Slight alternating chevron skew matching the 3D-printed rover wheels
-    b.addBox(5.2, 6.2, WHEEL_W * 0.94, {
+    const theta = phaseOffset + (i / grouserCount) * Math.PI * 2;
+    const gx = Math.cos(theta) * (WHEEL_R + 2.5);
+    const gy = Math.sin(theta) * (WHEEL_R + 2.5);
+    const isMajor = i % 2 === 0;
+    b.addBox(isMajor ? 6.2 : 4.8, isMajor ? 7.2 : 5.4, WHEEL_W * 0.94, {
       x: gx,
       y: gy,
-      z: wz,
+      z: 0,
       rz: theta,
-      color: DETAIL_BRIGHT_RGB,
+      color: isMajor ? ACCENT_SPEC_RGB : DETAIL_BRIGHT_RGB,
     });
   }
 
-  // 4. Wheel drive axle shaft connecting outer suspension plate to wheel hub
+  return b.build();
+}
+
+/**
+ * Builds the static wheel drive axle shaft, motor-mount flange, and inward-facing
+ * cylindrical brushed DC gearmotor + encoder cap attached to the suspension plates.
+ */
+function addMotorAndAxle(b, wx, wy, side, plateZIn, plateZOut) {
+  const wz = side * WHEEL_CENTER_Z;
+  const innerZ = side * plateZIn;
+  const outerZ = side * plateZOut;
+  const innerFaceZ = wz - side * (WHEEL_W / 2);
+
+  // Wheel drive axle shaft connecting outer suspension plate to wheel hub
   const axleStartZ = outerZ;
   const axleEndZ = innerFaceZ;
   b.addCylinderZ(11.5, 11.5, Math.abs(axleEndZ - axleStartZ) + 4, 14, wx, wy, (axleStartZ + axleEndZ) * 0.5, {
     color: ACCENT_SPEC_RGB,
   });
 
-  // 5. Circular motor-mount flange disc on the inner suspension plate (very prominent in CAD!)
+  // Circular motor-mount flange disc on the inner suspension plate
   b.addCylinderZ(28, 28, 5.0, 20, wx, wy, innerZ - side * 2.5, { color: DETAIL_BRIGHT_RGB });
 
-  // 6. Inward-facing cylindrical brushed DC gearmotor + rear encoder cap
+  // Inward-facing cylindrical brushed DC gearmotor + rear encoder cap
   const motorLen = 70;
   const motorMidZ = innerZ - side * (motorLen / 2 + 4);
   b.addCylinderZ(18.5, 18.5, motorLen, 18, wx, wy, motorMidZ, { color: CHASSIS_MID_RGB });
@@ -339,6 +383,33 @@ function addWheelAndMotor(b, wx, wy, side, plateZIn, plateZOut) {
   b.addCylinderZ(20.2, 20.2, 14, 18, wx, wy, innerZ - side * 12, { color: SUSPENSION_RGB });
   // Rear encoder end-cap boss
   b.addCylinderZ(15.5, 14.5, 8, 16, wx, wy, innerZ - side * (motorLen + 7), { color: FRAME_DARK_RGB });
+}
+
+/**
+ * Builds the spinning 360° LiDAR turret rotor in LOCAL coordinates centered at its
+ * Y-axis spindle pivot (lidarX, DECK_BOT_Y + 28, 0). Features an asymmetric optical
+ * emitter/receiver lens block and bright top index rib so the 360° scan reads clearly.
+ */
+function buildLidarRotor() {
+  const b = new MeshBuilder();
+
+  // Dark optical window cylinder core
+  b.addCylinderY(31.5, 31.5, 24, 24, 0, 0, 0, { color: FRAME_DARK_RGB });
+
+  // Internal/protruding laser emitter & receiver optic barrels (visible spinning sweep!)
+  b.addBox(16, 15, 22, { x: 24, y: 12, z: 0, color: ACCENT_SPEC_RGB });
+  b.addCylinderX(5.2, 5.2, 12, 14, 27, 12, -5.5, { color: DETAIL_BRIGHT_RGB });
+  b.addCylinderX(6.4, 6.4, 12, 14, 27, 12, 5.5, { color: ACCENT_SPEC_RGB });
+
+  // Counterbalance optic shroud on opposite side for sleek mechanical profile
+  b.addBox(10, 14, 16, { x: -24, y: 12, z: 0, color: CHASSIS_MID_RGB });
+
+  // Top metallic LiDAR cap + bright rotating radial index fin
+  b.addCylinderY(32.5, 34.5, 8, 24, 0, 24, 0, { color: DETAIL_BRIGHT_RGB });
+  b.addCylinderY(24, 28, 3.2, 20, 0, 32, 0, { color: ACCENT_SPEC_RGB });
+  b.addBox(26, 3.8, 6.5, { x: 10, y: 34.5, z: 0, color: ACCENT_SPEC_RGB });
+
+  return b.build();
 }
 
 /** Builds a 2020 T-slot aluminum extrusion rail along X or Z with subtle dark center grooves. */
@@ -585,14 +656,14 @@ export function buildMiniRoverHologram() {
       color: SUSPENSION_RGB,
     });
 
-    // 3f. All 3 wheels + inward cylindrical gearmotors on this side
-    addWheelAndMotor(b, X_WF, WHEEL_Y, side, ROCKER_Z_IN, ROCKER_Z_OUT);
-    addWheelAndMotor(b, X_WM, WHEEL_Y, side, BOGIE_Z_IN, BOGIE_Z_OUT);
-    addWheelAndMotor(b, X_WB, WHEEL_Y, side, BOGIE_Z_IN, BOGIE_Z_OUT);
+    // 3f. Drive axles & inward cylindrical gearmotors (wheels are separate spinning sub-meshes!)
+    addMotorAndAxle(b, X_WF, WHEEL_Y, side, ROCKER_Z_IN, ROCKER_Z_OUT);
+    addMotorAndAxle(b, X_WM, WHEEL_Y, side, BOGIE_Z_IN, BOGIE_Z_OUT);
+    addMotorAndAxle(b, X_WB, WHEEL_Y, side, BOGIE_Z_IN, BOGIE_Z_OUT);
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Front Cantilevered 360° LiDAR Turret (iconic front silhouette)
+  // 4. Front Cantilevered 360° LiDAR Base Pedestal (upper rotor spins as sub-mesh!)
   // ---------------------------------------------------------------------------
   // Rounded mounting shelf protruding off front rail
   const lidarPlate = new THREE.Shape();
@@ -603,14 +674,10 @@ export function buildMiniRoverHologram() {
   lidarPlate.closePath();
   b.addExtrudeY(lidarPlate, 6, DECK_BOT_Y + 4, { x: CHASSIS_HALF_X, z: 0, color: DETAIL_BRIGHT_RGB });
 
-  // Stepped cylindrical spinning LiDAR unit centered at (x = 196, z = 0)
+  // Stationary lower pedestal base of the LiDAR unit centered at (x = 196, z = 0)
   const lidarX = CHASSIS_HALF_X + 26;
   b.addCylinderY(31, 33, 18, 22, lidarX, DECK_BOT_Y + 10, 0, { color: CHASSIS_MID_RGB });
-  // Optical window ring (dark recessed band)
-  b.addCylinderY(34, 34, 24, 24, lidarX, DECK_BOT_Y + 28, 0, { color: FRAME_DARK_RGB });
-  // Top metallic LiDAR cap
-  b.addCylinderY(32, 34, 8, 24, lidarX, DECK_BOT_Y + 52, 0, { color: DETAIL_BRIGHT_RGB });
-  b.addCylinderY(24, 28, 3, 20, lidarX, DECK_BOT_Y + 60, 0, { color: ACCENT_SPEC_RGB });
+  b.addCylinderY(22, 26, 4, 18, lidarX, DECK_BOT_Y + 26, 0, { color: ACCENT_SPEC_RGB });
 
   // ---------------------------------------------------------------------------
   // 5. Deck Electronics Enclosures, Compute, IMU, GNSS & Motor Driver Stack
@@ -641,5 +708,35 @@ export function buildMiniRoverHologram() {
     b.addBox(24, 16, 18, { x: 86, y: DECK_TOP_Y + 18, z: hz, color: DETAIL_BRIGHT_RGB });
   }
 
-  return b.build();
+  const staticGeo = b.build();
+
+  // Build 6 individually spinning grouser wheels (mode 2 = continuous spin around local pivot)
+  // Rolling forward (+X) rotates around -Z axis in right-handed coordinates (+X fwd, +Y up, +Z right)
+  const wheelSpecs = [
+    [X_WF, 1, 0.0],
+    [X_WM, 1, 0.42],
+    [X_WB, 1, 0.84],
+    [X_WF, -1, 0.21],
+    [X_WM, -1, 0.63],
+    [X_WB, -1, 1.05],
+  ];
+
+  const clamps = wheelSpecs.map(([wx, side, phaseOffset]) => ({
+    mode: 2,
+    geo: buildSingleWheel(side, phaseOffset),
+    pivot: [wx, WHEEL_Y, side * WHEEL_CENTER_Z],
+    axis: [0, 0, -1],
+    maxAngle: 3.15, // rad/s base forward rolling speed
+  }));
+
+  // Part 7: Front 360° spinning LiDAR optical turret (mode 2 = continuous Y-axis spin)
+  clamps.push({
+    mode: 2,
+    geo: buildLidarRotor(),
+    pivot: [lidarX, DECK_BOT_Y + 28, 0],
+    axis: [0, 1, 0],
+    maxAngle: 5.4, // rad/s crisp 360° LiDAR scan speed
+  });
+
+  return { staticGeo, clamps };
 }
